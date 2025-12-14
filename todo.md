@@ -160,3 +160,20 @@
 - [ ] Debug 401 error when approving audio generation
 - [ ] Fix mutation not triggering properly in VideoWizard.tsx
 - [ ] Test complete audio generation with ElevenLabs API
+
+
+## New Error - Invalid ElevenLabs API Key
+
+- [ ] Check if ELEVENLABS_API_KEY is loaded in server environment
+- [ ] Verify API key format and validity
+- [ ] Test ElevenLabs API connection
+- [ ] Add better error handling for invalid API keys
+- [ ] Consider using mock audio for MVP phase
+
+
+## New Feature - Continue Wizard Button in Dashboard
+
+- [x] Add "Continue" button to draft video cards in Dashboard
+- [x] Button should navigate to /wizard/:id with current project
+- [x] Show current step progress in card
+- [x] Test navigation from dashboard to wizard

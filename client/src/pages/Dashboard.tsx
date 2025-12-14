@@ -3,7 +3,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
-import { Video, Clock, CheckCircle, XCircle, Loader2, Download, Eye, Plus } from "lucide-react";
+import { Video, Clock, CheckCircle, XCircle, Loader2, Download, Eye, Plus, PlayCircle } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
@@ -239,6 +239,14 @@ function VideoProjectCard({ project }: { project: any }) {
                 </Link>
               </Button>
             </>
+          )}
+          {status.status === "draft" && (
+            <Button size="sm" variant="default" asChild className="flex-1">
+              <Link href={`/wizard/${project.id}`}>
+                <PlayCircle className="mr-2 h-4 w-4" />
+                Continue Wizard
+              </Link>
+            </Button>
           )}
           {status.status === "processing" && (
             <Button size="sm" variant="outline" disabled className="flex-1">
