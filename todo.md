@@ -197,3 +197,33 @@
 - [x] Test generateAudioFromText with provider="llm"
 - [x] Fix audio generation flow for LLM provider - fixed invalid MP3 buffer
 - [x] Server restarted with fix - ready for user testing
+
+
+## Bug - Audio Player Not Updating After Generation
+
+- [x] Check if audioUrl is returned from API - URL is correct
+- [x] Verify VideoWizard.tsx updates state after audio generation - state updates correctly
+- [x] Check if project data is refetched after mutation - refetch works
+- [x] Test audio player with real audioUrl - player works!
+- [x] Fix UI refresh after successful audio generation - FIXED with key prop
+- [x] Root cause: LLM TTS was generating silent/invalid MP3 (1KB file)
+- [x] Solution: Replaced LLM TTS with espeak-ng for real audio generation
+
+## New Feature - Download Buttons for Each Step
+
+- [x] Add download button for script (text file)
+- [x] Add download button for audio (MP3 file)
+- [x] Add download button for visuals/images (thumbnail)
+- [x] Style download buttons consistently
+- [x] Test download functionality for all steps - WORKING!
+
+## New Feature - espeak-ng TTS Integration
+
+- [x] Install espeak-ng on server
+- [x] Replace mock LLM TTS with espeak-ng
+- [x] Generate real MP3 audio files with actual speech
+- [x] Get accurate duration from ffprobe
+- [x] Upload to S3 with proper file size
+- [x] Test complete audio generation flow - SUCCESS!
+- [x] Audio player now shows correct duration (69s instead of 0:00)
+- [x] Audio is playable in browser

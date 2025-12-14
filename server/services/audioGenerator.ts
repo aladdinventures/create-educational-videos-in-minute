@@ -97,35 +97,56 @@ export async function generateAudioFromText(
 }
 
 /**
- * Generate audio using LLM-based TTS (mock for now)
- * This can be replaced with actual LLM TTS when available
+ * Generate audio using espeak-ng TTS
+ * Uses espeak-ng command line tool to generate natural speech
  */
 async function generateLLMAudio(text: string): Promise<AudioGenerationResult> {
-  console.log("[AudioGenerator] Using LLM-based TTS (mock audio for MVP)");
+  console.log("[AudioGenerator] Using espeak-ng TTS");
   
-  // Estimate duration based on word count
-  const wordCount = text.split(/\s+/).length;
-  const estimatedDuration = Math.ceil((wordCount / 150) * 60);
+  const { exec } = await import("child_process");
+  const { promisify } = await import("util");
+  const execAsync = promisify(exec);
+  const fs = await import("fs/promises");
+  const path = await import("path");
   
-  // For MVP, generate a valid silent MP3 file
-  // TODO: Replace with actual LLM TTS API (e.g., Google Cloud TTS, Azure TTS)
-  // Create a minimal but valid MP3 header (silent audio)
-  const mockAudioBuffer = Buffer.from([
-    0xFF, 0xFB, 0x90, 0x00, // MP3 frame header
-    ...Array(1000).fill(0) // Silent audio data
-  ]);
+  // Create temp file for audio
+  const tempFile = path.join("/tmp", `espeak-${nanoid()}.mp3`);
   
-  const fileKey = `audio/llm-${nanoid()}.mp3`;
-  const { url: audioUrl } = await storagePut(fileKey, mockAudioBuffer, "audio/mpeg");
-  
-  console.log(`[AudioGenerator] Generated LLM audio: ${estimatedDuration}s for ${wordCount} words`);
-  
-  return {
-    audioUrl,
-    audioFileKey: fileKey,
-    duration: estimatedDuration,
-    fileSize: mockAudioBuffer.length
-  };
+  try {
+    // Generate audio with espeak-ng and convert to MP3
+    // Use slower speed (-s 150) for better clarity
+    const command = `espeak-ng "${text.replace(/"/g, '\\"')}" -s 150 --stdout | ffmpeg -i - -acodec libmp3lame -ab 128k "${tempFile}" -y 2>&1`;
+    
+    await execAsync(command);
+    
+    // Read the generated file
+    const audioBuffer = await fs.readFile(tempFile);
+    const fileSize = audioBuffer.length;
+    
+    // Get actual duration using ffprobe
+    const { stdout } = await execAsync(`ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${tempFile}"`);
+    const duration = Math.ceil(parseFloat(stdout.trim()));
+    
+    // Upload to S3
+    const fileKey = `audio/espeak-${nanoid()}.mp3`;
+    const { url: audioUrl } = await storagePut(fileKey, audioBuffer, "audio/mpeg");
+    
+    // Clean up temp file
+    await fs.unlink(tempFile).catch(() => {});
+    
+    console.log(`[AudioGenerator] Generated espeak audio: ${duration}s, ${fileSize} bytes`);
+    
+    return {
+      audioUrl,
+      audioFileKey: fileKey,
+      duration,
+      fileSize
+    };
+  } catch (error) {
+    // Clean up temp file on error
+    await fs.unlink(tempFile).catch(() => {});
+    throw new Error(`Failed to generate espeak audio: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
 }
 
 /**

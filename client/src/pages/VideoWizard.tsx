@@ -297,10 +297,29 @@ export default function VideoWizard() {
                         <div>
                           <h3 className="font-semibold text-lg">{wizardState.data.title}</h3>
                         </div>
-                        <Button variant="ghost" size="sm" onClick={() => setEditMode(true)}>
-                          <Edit2 className="h-4 w-4 mr-2" />
-                          Edit
-                        </Button>
+                        <div className="flex gap-2">
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => {
+                              const blob = new Blob([wizardState.data.scriptContent || ""], { type: "text/plain" });
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement("a");
+                              a.href = url;
+                              a.download = `${wizardState.data.title || "script"}.txt`;
+                              a.click();
+                              URL.revokeObjectURL(url);
+                              toast.success("Script downloaded");
+                            }}
+                          >
+                            <Download className="h-4 w-4 mr-2" />
+                            Download
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => setEditMode(true)}>
+                            <Edit2 className="h-4 w-4 mr-2" />
+                            Edit
+                          </Button>
+                        </div>
                       </div>
                       <div className="prose prose-sm max-w-none">
                         <p className="whitespace-pre-wrap">{wizardState.data.scriptContent}</p>
@@ -377,9 +396,27 @@ export default function VideoWizard() {
             {wizardState.currentStep === "audio_review" && (
               <div className="space-y-4">
                 <div className="bg-muted/50 p-6 rounded-lg space-y-4">
-                  <h3 className="font-semibold">Audio Preview</h3>
+                  <div className="flex items-start justify-between">
+                    <h3 className="font-semibold">Audio Preview</h3>
+                    {wizardState.data.audioUrl && (
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => {
+                          const a = document.createElement("a");
+                          a.href = wizardState.data.audioUrl!;
+                          a.download = `${wizardState.data.title || "audio"}.mp3`;
+                          a.click();
+                          toast.success("Audio download started");
+                        }}
+                      >
+                        <Download className="h-4 w-4 mr-2" />
+                        Download
+                      </Button>
+                    )}
+                  </div>
                   {wizardState.data.audioUrl ? (
-                    <audio controls className="w-full">
+                    <audio controls className="w-full" key={wizardState.data.audioUrl}>
                       <source src={wizardState.data.audioUrl} type="audio/mpeg" />
                       Your browser does not support the audio element.
                     </audio>
@@ -424,7 +461,25 @@ export default function VideoWizard() {
             {wizardState.currentStep === "visual_review" && (
               <div className="space-y-4">
                 <div className="bg-muted/50 p-6 rounded-lg space-y-4">
-                  <h3 className="font-semibold">Visual Preview</h3>
+                  <div className="flex items-start justify-between">
+                    <h3 className="font-semibold">Visual Preview</h3>
+                    {wizardState.data.thumbnailUrl && (
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => {
+                          const a = document.createElement("a");
+                          a.href = wizardState.data.thumbnailUrl!;
+                          a.download = `${wizardState.data.title || "thumbnail"}.jpg`;
+                          a.click();
+                          toast.success("Thumbnail download started");
+                        }}
+                      >
+                        <Download className="h-4 w-4 mr-2" />
+                        Download
+                      </Button>
+                    )}
+                  </div>
                   {wizardState.data.thumbnailUrl && (
                     <img
                       src={wizardState.data.thumbnailUrl}
