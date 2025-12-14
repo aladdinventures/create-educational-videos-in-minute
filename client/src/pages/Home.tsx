@@ -23,13 +23,10 @@ export default function Home() {
   const createVideoMutation = trpc.video.create.useMutation({
     onSuccess: (data) => {
       toast.success("Video project created!", {
-        description: "Your video is now being generated. Check the dashboard for progress."
+        description: "Redirecting to video creation wizard..."
       });
-      // Reset form
-      setTopic("");
-      setDuration(300);
-      // Redirect to dashboard
-      window.location.href = "/dashboard";
+      // Redirect to wizard
+      window.location.href = `/wizard/${data.id}`;
     },
     onError: (error) => {
       toast.error("Failed to create video", {

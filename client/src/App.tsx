@@ -8,6 +8,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Dashboard from "./pages/Dashboard";
 import VideoDetail from "./pages/VideoDetail";
+import VideoWizard from "./pages/VideoWizard";
 
 function Router() {
   return (
@@ -15,6 +16,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/video/:id" component={VideoDetail} />
+      <Route path="/wizard/:id" component={VideoWizard} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>

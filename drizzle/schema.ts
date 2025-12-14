@@ -32,7 +32,23 @@ export const videoProjects = mysqlTable("video_projects", {
   duration: int("duration").notNull(), // in seconds (60-1800)
   contentStyle: varchar("contentStyle", { length: 100 }).default("educational").notNull(),
   
-  // Status tracking
+  // Wizard mode: manual (step-by-step) or auto (fully automated)
+  mode: mysqlEnum("mode", ["manual", "auto"]).default("manual").notNull(),
+  
+  // Current step in wizard (for manual mode)
+  currentStep: mysqlEnum("currentStep", [
+    "init",              // Initial state
+    "script_generating", // Generating script
+    "script_review",     // Script ready for review/edit
+    "audio_generating",  // Generating audio
+    "audio_review",      // Audio ready for review
+    "visual_generating", // Generating visuals
+    "visual_review",     // Visuals ready for review
+    "rendering",         // Final video rendering
+    "completed"          // All done
+  ]).default("init").notNull(),
+  
+  // Status tracking (for auto mode and overall status)
   status: mysqlEnum("status", [
     "draft",           // Initial creation
     "generating_script", // LLM generating script

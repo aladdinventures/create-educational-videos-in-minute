@@ -14,6 +14,14 @@ import {
   getUserSettings,
   upsertUserSettings
 } from "./db";
+import {
+  generateScriptStep,
+  updateScriptStep,
+  generateAudioStep,
+  generateVisualsStep,
+  renderFinalVideoStep,
+  getWizardState
+} from "./services/wizardSteps";
 
 export const appRouter = router({
   system: systemRouter,
@@ -35,7 +43,8 @@ export const appRouter = router({
       .input(z.object({
         topic: z.string().min(10).max(500),
         duration: z.number().min(60).max(1800), // 1-30 minutes in seconds
-        contentStyle: z.string().default("educational")
+        contentStyle: z.string().default("educational"),
+        mode: z.enum(["manual", "auto"]).default("manual")
       }))
       .mutation(async ({ ctx, input }) => {
         // Create video project
@@ -45,17 +54,21 @@ export const appRouter = router({
           topic: input.topic,
           duration: input.duration,
           contentStyle: input.contentStyle,
+          mode: input.mode,
+          currentStep: "init",
           status: "draft",
           progress: 0
         });
 
-        // Create processing job
-        await createProcessingJob({
-          projectId: project.id,
-          jobType: "video_generation",
-          status: "pending",
-          priority: 5
-        });
+        // If auto mode, create processing job
+        if (input.mode === "auto") {
+          await createProcessingJob({
+            projectId: project.id,
+            jobType: "video_generation",
+            status: "pending",
+            priority: 5
+          });
+        }
 
         return project;
       }),
@@ -160,6 +173,126 @@ export const appRouter = router({
           failedVideos,
           totalDuration: Math.floor(totalDuration / 60), // in minutes
         };
+      }),
+  }),
+
+  // Wizard step-by-step APIs
+  wizard: router({
+    // Get current wizard state
+    getState: protectedProcedure
+      .input(z.object({
+        projectId: z.number()
+      }))
+      .query(async ({ ctx, input }) => {
+        const project = await getVideoProjectById(input.projectId);
+        
+        if (!project) {
+          throw new Error("Project not found");
+        }
+        
+        if (project.userId !== ctx.user.id && ctx.user.role !== "admin") {
+          throw new Error("Unauthorized");
+        }
+        
+        return getWizardState(input.projectId);
+      }),
+
+    // Step 1: Generate script
+    generateScript: protectedProcedure
+      .input(z.object({
+        projectId: z.number()
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const project = await getVideoProjectById(input.projectId);
+        
+        if (!project) {
+          throw new Error("Project not found");
+        }
+        
+        if (project.userId !== ctx.user.id) {
+          throw new Error("Unauthorized");
+        }
+        
+        return generateScriptStep(input.projectId);
+      }),
+
+    // Step 2: Update script after editing
+    updateScript: protectedProcedure
+      .input(z.object({
+        projectId: z.number(),
+        scriptContent: z.string().min(10),
+        title: z.string().optional()
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const project = await getVideoProjectById(input.projectId);
+        
+        if (!project) {
+          throw new Error("Project not found");
+        }
+        
+        if (project.userId !== ctx.user.id) {
+          throw new Error("Unauthorized");
+        }
+        
+        await updateScriptStep(input.projectId, input.scriptContent, input.title);
+        return { success: true };
+      }),
+
+    // Step 3: Generate audio
+    generateAudio: protectedProcedure
+      .input(z.object({
+        projectId: z.number()
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const project = await getVideoProjectById(input.projectId);
+        
+        if (!project) {
+          throw new Error("Project not found");
+        }
+        
+        if (project.userId !== ctx.user.id) {
+          throw new Error("Unauthorized");
+        }
+        
+        return generateAudioStep(input.projectId);
+      }),
+
+    // Step 4: Generate visuals
+    generateVisuals: protectedProcedure
+      .input(z.object({
+        projectId: z.number()
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const project = await getVideoProjectById(input.projectId);
+        
+        if (!project) {
+          throw new Error("Project not found");
+        }
+        
+        if (project.userId !== ctx.user.id) {
+          throw new Error("Unauthorized");
+        }
+        
+        return generateVisualsStep(input.projectId);
+      }),
+
+    // Step 5: Render final video
+    renderVideo: protectedProcedure
+      .input(z.object({
+        projectId: z.number()
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const project = await getVideoProjectById(input.projectId);
+        
+        if (!project) {
+          throw new Error("Project not found");
+        }
+        
+        if (project.userId !== ctx.user.id) {
+          throw new Error("Unauthorized");
+        }
+        
+        return renderFinalVideoStep(input.projectId);
       }),
   }),
 

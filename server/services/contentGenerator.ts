@@ -112,6 +112,10 @@ Make it engaging, informative, and suitable for 2D animation visualization.`;
       }
     });
 
+    if (!response.choices || response.choices.length === 0) {
+      throw new Error("No choices returned from LLM");
+    }
+    
     const content = response.choices[0]?.message?.content;
     if (!content || typeof content !== 'string') {
       throw new Error("No content generated from LLM");
@@ -200,6 +204,10 @@ Return JSON array with format:
       }
     });
 
+    if (!response.choices || response.choices.length === 0) {
+      throw new Error("No choices returned from LLM for scene descriptions");
+    }
+    
     const content = response.choices[0]?.message?.content;
     if (!content || typeof content !== 'string') {
       throw new Error("No scene descriptions generated");

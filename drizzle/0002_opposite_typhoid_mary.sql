@@ -1,0 +1,2 @@
+ALTER TABLE `video_projects` ADD `mode` enum('manual','auto') DEFAULT 'manual' NOT NULL;--> statement-breakpoint
+ALTER TABLE `video_projects` ADD `currentStep` enum('init','script_generating','script_review','audio_generating','audio_review','visual_generating','visual_review','rendering','completed') DEFAULT 'init' NOT NULL;

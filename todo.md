@@ -74,3 +74,59 @@
 - [ ] Add batch video generation
 - [ ] Implement analytics dashboard
 - [ ] Add payment and subscription system
+
+## New Feature: Step-by-Step Video Creation Wizard
+
+### Phase 1: Architecture & Database Updates
+- [x] Add step tracking to video projects (current_step field)
+- [x] Create separate API endpoints for each step
+- [x] Design wizard state management system
+- [x] Add manual/auto mode flag to projects
+
+### Phase 2: Script Generation & Editing
+- [x] Create API endpoint for script generation only
+- [x] Build script editor UI component
+- [x] Add script preview and edit functionality
+- [x] Implement script approval/regeneration
+- [x] Write tests for script generation step
+
+### Phase 3: Audio Generation & Preview
+- [x] Create API endpoint for audio generation from approved script
+- [x] Build audio player component for preview
+- [x] Add audio regeneration with different voices
+- [x] Implement audio approval flow
+- [x] Write tests for audio generation step
+
+### Phase 4: Visual/Animation Generation & Preview
+- [x] Create API endpoint for visual generation
+- [x] Build visual preview gallery component
+- [x] Add visual regeneration options
+- [x] Implement visual approval flow
+- [x] Write tests for visual generation step
+
+### Phase 5: Final Merging & Rendering
+- [x] Create API endpoint for final video composition
+- [x] Build video preview player
+- [x] Add rendering progress tracking
+- [x] Implement final approval and download
+- [x] Write tests for merging step
+
+### Phase 6: Automation Option
+- [x] Add automation mode toggle
+- [x] Implement auto-advance through all steps
+- [ ] Add option to switch between manual/auto mid-process
+- [ ] Create automation settings
+
+### Phase 7: Comprehensive Testing
+- [x] Write integration tests for complete wizard flow
+- [x] Add error handling tests for each step
+- [ ] Test rollback and retry mechanisms
+- [ ] Add performance tests for each step
+- [x] Create debugging logs for each step
+
+### Phase 8: UI Implementation
+- [x] Design wizard stepper component
+- [x] Build step navigation (previous/next/skip)
+- [x] Add progress indicator for current step
+- [x] Implement responsive wizard layout
+- [ ] Add help tooltips for each step
