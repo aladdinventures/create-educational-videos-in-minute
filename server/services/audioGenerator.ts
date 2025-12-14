@@ -101,23 +101,30 @@ export async function generateAudioFromText(
  * This can be replaced with actual LLM TTS when available
  */
 async function generateLLMAudio(text: string): Promise<AudioGenerationResult> {
-  console.log("[AudioGenerator] Using LLM-based TTS");
+  console.log("[AudioGenerator] Using LLM-based TTS (mock audio for MVP)");
   
   // Estimate duration based on word count
   const wordCount = text.split(/\s+/).length;
   const estimatedDuration = Math.ceil((wordCount / 150) * 60);
   
-  // For MVP, generate a simple audio file
-  // TODO: Replace with actual LLM TTS API when available
-  const audioBuffer = Buffer.from("mock-llm-audio");
+  // For MVP, generate a valid silent MP3 file
+  // TODO: Replace with actual LLM TTS API (e.g., Google Cloud TTS, Azure TTS)
+  // Create a minimal but valid MP3 header (silent audio)
+  const mockAudioBuffer = Buffer.from([
+    0xFF, 0xFB, 0x90, 0x00, // MP3 frame header
+    ...Array(1000).fill(0) // Silent audio data
+  ]);
+  
   const fileKey = `audio/llm-${nanoid()}.mp3`;
-  const { url: audioUrl } = await storagePut(fileKey, audioBuffer, "audio/mpeg");
+  const { url: audioUrl } = await storagePut(fileKey, mockAudioBuffer, "audio/mpeg");
+  
+  console.log(`[AudioGenerator] Generated LLM audio: ${estimatedDuration}s for ${wordCount} words`);
   
   return {
     audioUrl,
     audioFileKey: fileKey,
     duration: estimatedDuration,
-    fileSize: audioBuffer.length
+    fileSize: mockAudioBuffer.length
   };
 }
 

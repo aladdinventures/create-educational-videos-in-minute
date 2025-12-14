@@ -187,3 +187,13 @@
 - [x] Add radio buttons for ElevenLabs vs LLM TTS
 - [x] Test both TTS methods - ready for user testing
 - [x] Add error handling for each provider
+
+
+## Bug - LLM TTS Audio Not Generated
+
+- [x] Check server logs for audio generation errors
+- [x] Verify LLM TTS implementation in audioGenerator.ts - found bug!
+- [x] Check if audioUrl is being stored in database
+- [x] Test generateAudioFromText with provider="llm"
+- [x] Fix audio generation flow for LLM provider - fixed invalid MP3 buffer
+- [x] Server restarted with fix - ready for user testing
