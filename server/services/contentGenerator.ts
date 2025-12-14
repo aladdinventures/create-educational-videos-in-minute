@@ -75,53 +75,30 @@ Make it engaging, informative, and suitable for 2D animation visualization.`;
   try {
     const response = await invokeLLM({
       messages: [
-        { role: "system", content: systemPrompt },
+        { role: "system", content: systemPrompt + "\n\nIMPORTANT: Return ONLY valid JSON, no other text." },
         { role: "user", content: userPrompt }
-      ],
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "video_script",
-          strict: true,
-          schema: {
-            type: "object",
-            properties: {
-              title: { type: "string" },
-              sections: {
-                type: "array",
-                items: {
-                  type: "object",
-                  properties: {
-                    type: { type: "string", enum: ["intro", "main", "conclusion"] },
-                    text: { type: "string" },
-                    duration: { type: "integer" },
-                    keyPoints: {
-                      type: "array",
-                      items: { type: "string" }
-                    }
-                  },
-                  required: ["type", "text", "duration", "keyPoints"],
-                  additionalProperties: false
-                }
-              }
-            },
-            required: ["title", "sections"],
-            additionalProperties: false
-          }
-        }
-      }
+      ]
     });
 
     if (!response.choices || response.choices.length === 0) {
+      console.error("[ContentGenerator] LLM response:", JSON.stringify(response, null, 2));
       throw new Error("No choices returned from LLM");
     }
     
     const content = response.choices[0]?.message?.content;
     if (!content || typeof content !== 'string') {
+      console.error("[ContentGenerator] Invalid content:", content);
       throw new Error("No content generated from LLM");
     }
 
-    const parsed = JSON.parse(content) as { title: string; sections: ScriptSection[] };
+    // Extract JSON from response (in case there's extra text)
+    let jsonContent = content.trim();
+    const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      jsonContent = jsonMatch[0];
+    }
+
+    const parsed = JSON.parse(jsonContent) as { title: string; sections: ScriptSection[] };
     
     // Calculate total duration and create full text
     const totalDuration = parsed.sections.reduce((sum, s) => sum + s.duration, 0);
@@ -172,48 +149,30 @@ Return JSON array with format:
   try {
     const response = await invokeLLM({
       messages: [
-        { role: "system", content: systemPrompt },
+        { role: "system", content: systemPrompt + "\n\nIMPORTANT: Return ONLY valid JSON, no other text." },
         { role: "user", content: userPrompt }
-      ],
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "scene_descriptions",
-          strict: true,
-          schema: {
-            type: "object",
-            properties: {
-              scenes: {
-                type: "array",
-                items: {
-                  type: "object",
-                  properties: {
-                    sceneNumber: { type: "integer" },
-                    description: { type: "string" },
-                    visualType: { type: "string", enum: ["icon", "text", "illustration"] }
-                  },
-                  required: ["sceneNumber", "description", "visualType"],
-                  additionalProperties: false
-                }
-              }
-            },
-            required: ["scenes"],
-            additionalProperties: false
-          }
-        }
-      }
+      ]
     });
 
     if (!response.choices || response.choices.length === 0) {
+      console.error("[ContentGenerator] LLM response for scenes:", JSON.stringify(response, null, 2));
       throw new Error("No choices returned from LLM for scene descriptions");
     }
     
     const content = response.choices[0]?.message?.content;
     if (!content || typeof content !== 'string') {
+      console.error("[ContentGenerator] Invalid scene content:", content);
       throw new Error("No scene descriptions generated");
     }
 
-    const parsed = JSON.parse(content) as { scenes: Array<{ sceneNumber: number; description: string; visualType: string }> };
+    // Extract JSON from response
+    let jsonContent = content.trim();
+    const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      jsonContent = jsonMatch[0];
+    }
+
+    const parsed = JSON.parse(jsonContent) as { scenes: Array<{ sceneNumber: number; description: string; visualType: string }> };
     return parsed.scenes;
     
   } catch (error) {

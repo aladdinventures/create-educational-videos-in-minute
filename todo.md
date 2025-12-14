@@ -130,3 +130,20 @@
 - [x] Add progress indicator for current step
 - [x] Implement responsive wizard layout
 - [ ] Add help tooltips for each step
+
+
+## Bug Fixes - Current Issues
+
+- [x] Fix "No choices returned from LLM" error in script generation
+- [x] Add proper logging for LLM API calls
+- [x] Test complete wizard flow with real LLM - PASSED
+- [x] Verify response format from invokeLLM
+
+
+## New Issue - LLM Not Working in Production
+
+- [x] Test LLM API in production environment
+- [x] Check server logs for LLM errors
+- [x] Verify LLM credentials and configuration
+- [x] Add better error handling and logging
+- [x] Test complete wizard flow after fix - SUCCESS!
