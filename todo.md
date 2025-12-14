@@ -147,3 +147,16 @@
 - [x] Verify LLM credentials and configuration
 - [x] Add better error handling and logging
 - [x] Test complete wizard flow after fix - SUCCESS!
+
+
+## Issue - Audio Generation Not Working
+
+- [x] Check server logs for audio generation errors
+- [x] Verify ElevenLabs API integration - API key added and validated
+- [x] Check if audio URL is being stored correctly - mock audio was being used
+- [ ] Test audio player component with real audio
+- [x] Fix audio generation flow - server restarted with API key
+
+- [ ] Debug 401 error when approving audio generation
+- [ ] Fix mutation not triggering properly in VideoWizard.tsx
+- [ ] Test complete audio generation with ElevenLabs API
