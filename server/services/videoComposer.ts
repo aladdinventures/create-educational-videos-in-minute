@@ -1,0 +1,199 @@
+// Saeed Alaediny @ 2025
+import { exec } from "child_process";
+import { promisify } from "util";
+import { writeFile, unlink, mkdir } from "fs/promises";
+import { existsSync } from "fs";
+import path from "path";
+import { storagePut } from "../storage";
+import { nanoid } from "nanoid";
+import type { VideoScene } from "../../drizzle/schema";
+import type { VisualAsset } from "./visualGenerator";
+
+const execAsync = promisify(exec);
+
+export interface VideoCompositionResult {
+  videoUrl: string;
+  videoFileKey: string;
+  duration: number;
+  fileSize: number;
+}
+
+/**
+ * Compose final video from audio and visual assets using FFmpeg
+ * This is a simplified version for MVP - creates a slideshow-style video
+ */
+export async function composeVideo(
+  audioUrl: string,
+  scenes: Array<{ scene: VideoScene; visual: VisualAsset }>,
+  projectId: number
+): Promise<VideoCompositionResult> {
+  
+  const tempDir = `/tmp/video-${projectId}-${nanoid()}`;
+  
+  try {
+    // Create temp directory
+    if (!existsSync(tempDir)) {
+      await mkdir(tempDir, { recursive: true });
+    }
+    
+    // Download audio file
+    const audioPath = path.join(tempDir, "audio.mp3");
+    const audioResponse = await fetch(audioUrl);
+    const audioBuffer = Buffer.from(await audioResponse.arrayBuffer());
+    await writeFile(audioPath, audioBuffer);
+    
+    // For MVP: Create a simple video with static images/text
+    // Each scene gets equal time based on audio duration
+    const audioDuration = await getAudioDuration(audioPath);
+    const sceneDuration = audioDuration / scenes.length;
+    
+    // Generate images for each scene
+    const imagePaths: string[] = [];
+    for (let i = 0; i < scenes.length; i++) {
+      const scene = scenes[i];
+      if (!scene) continue;
+      
+      const imagePath = path.join(tempDir, `scene-${i}.png`);
+      
+      if (scene.visual.type === "text") {
+        // Create text image using ImageMagick or canvas
+        await createTextImage(
+          scene.visual.data.text || scene.scene.scriptText,
+          imagePath,
+          scene.visual.data.backgroundColor || "#FDB022",
+          scene.visual.data.color || "#FFFFFF"
+        );
+      } else if (scene.visual.url) {
+        // Download existing image
+        const imageResponse = await fetch(scene.visual.url);
+        const imageBuffer = Buffer.from(await imageResponse.arrayBuffer());
+        await writeFile(imagePath, imageBuffer);
+      }
+      
+      imagePaths.push(imagePath);
+    }
+    
+    // Create video using FFmpeg
+    const outputPath = path.join(tempDir, "output.mp4");
+    await createVideoFromImages(imagePaths, audioPath, outputPath, sceneDuration);
+    
+    // Upload to S3
+    const videoBuffer = await import("fs/promises").then(fs => fs.readFile(outputPath));
+    const fileKey = `videos/${projectId}-${nanoid()}.mp4`;
+    const { url: videoUrl } = await storagePut(fileKey, videoBuffer, "video/mp4");
+    
+    // Get file size
+    const stats = await import("fs/promises").then(fs => fs.stat(outputPath));
+    const fileSize = stats.size;
+    
+    // Cleanup temp files
+    await cleanupTempDir(tempDir);
+    
+    return {
+      videoUrl,
+      videoFileKey: fileKey,
+      duration: Math.round(audioDuration),
+      fileSize
+    };
+    
+  } catch (error) {
+    console.error("[VideoComposer] Error composing video:", error);
+    // Cleanup on error
+    await cleanupTempDir(tempDir).catch(() => {});
+    throw new Error(`Failed to compose video: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}
+
+/**
+ * Get audio duration using FFprobe
+ */
+async function getAudioDuration(audioPath: string): Promise<number> {
+  try {
+    const { stdout } = await execAsync(
+      `ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${audioPath}"`
+    );
+    return parseFloat(stdout.trim());
+  } catch (error) {
+    console.error("[VideoComposer] Error getting audio duration:", error);
+    // Fallback to estimated duration
+    return 300; // 5 minutes default
+  }
+}
+
+/**
+ * Create a text image using ImageMagick
+ */
+async function createTextImage(
+  text: string,
+  outputPath: string,
+  backgroundColor: string,
+  textColor: string
+): Promise<void> {
+  
+  // Truncate text if too long
+  const displayText = text.length > 200 ? text.substring(0, 197) + "..." : text;
+  
+  // Escape special characters for shell
+  const escapedText = displayText.replace(/"/g, '\\"').replace(/'/g, "\\'");
+  
+  try {
+    // Use ImageMagick to create text image
+    await execAsync(
+      `convert -size 1920x1080 xc:"${backgroundColor}" ` +
+      `-gravity center -pointsize 60 -fill "${textColor}" ` +
+      `-font Arial-Bold -annotate +0+0 "${escapedText}" ` +
+      `"${outputPath}"`
+    );
+  } catch (error) {
+    console.error("[VideoComposer] ImageMagick not available, using fallback");
+    // Fallback: Create a simple colored rectangle (requires FFmpeg only)
+    await execAsync(
+      `ffmpeg -f lavfi -i color=c=${backgroundColor}:s=1920x1080:d=1 -frames:v 1 "${outputPath}"`
+    );
+  }
+}
+
+/**
+ * Create video from images and audio using FFmpeg
+ */
+async function createVideoFromImages(
+  imagePaths: string[],
+  audioPath: string,
+  outputPath: string,
+  sceneDuration: number
+): Promise<void> {
+  
+  // Create concat file for FFmpeg
+  const concatFilePath = path.join(path.dirname(outputPath), "concat.txt");
+  const concatContent = imagePaths
+    .map(imgPath => `file '${imgPath}'\nduration ${sceneDuration}`)
+    .join("\n");
+  
+  await writeFile(concatFilePath, concatContent);
+  
+  // Run FFmpeg to create video
+  const ffmpegCommand = 
+    `ffmpeg -f concat -safe 0 -i "${concatFilePath}" ` +
+    `-i "${audioPath}" ` +
+    `-c:v libx264 -pix_fmt yuv420p -preset fast ` +
+    `-c:a aac -b:a 128k -shortest ` +
+    `-y "${outputPath}"`;
+  
+  try {
+    await execAsync(ffmpegCommand);
+  } catch (error) {
+    console.error("[VideoComposer] FFmpeg error:", error);
+    throw new Error("FFmpeg failed to create video");
+  }
+}
+
+/**
+ * Cleanup temporary directory
+ */
+async function cleanupTempDir(dirPath: string): Promise<void> {
+  try {
+    const { stdout } = await execAsync(`rm -rf "${dirPath}"`);
+  } catch (error) {
+    console.error("[VideoComposer] Error cleaning up temp dir:", error);
+  }
+}

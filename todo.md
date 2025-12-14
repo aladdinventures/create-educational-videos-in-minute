@@ -1,0 +1,76 @@
+# AI Video Generator - TODO List
+
+## Phase 1: Database Schema & Architecture
+- [x] Design and implement video projects table
+- [x] Design and implement video jobs queue table
+- [x] Design and implement video assets table (scripts, audio, animations)
+- [x] Design and implement video history and analytics table
+- [x] Create database migration and seed data
+
+## Phase 2: LLM Content Generation System
+- [x] Implement script generation API using LLM
+- [x] Create content structure generator (intro, body, conclusion)
+- [x] Implement topic research and outline generation
+- [x] Add content validation and quality checks
+- [x] Create tRPC procedures for content generation
+
+## Phase 3: Text-to-Speech System
+- [x] Research and integrate TTS API (ElevenLabs or similar)
+- [x] Implement audio generation from script
+- [x] Add voice selection and customization
+- [x] Implement audio file storage in S3
+- [x] Create audio preview functionality
+
+## Phase 4: Animation & Graphics Generation
+- [x] Research animation generation APIs (Remotion, Manim, or custom)
+- [x] Implement scene generation based on script
+- [x] Create 2D animation templates
+- [x] Implement icon and graphic generation
+- [x] Add text overlay and timing synchronization
+
+## Phase 5: Video Merging System
+- [x] Implement FFmpeg integration for video composition
+- [x] Create audio-visual synchronization system
+- [x] Add subtitle generation and overlay
+- [x] Implement video rendering pipeline
+- [x] Add quality control and validation
+
+## Phase 6: Queue & Background Processing
+- [x] Implement job queue system with status tracking
+- [x] Create background worker for video processing
+- [x] Add retry logic and error handling
+- [x] Implement progress tracking and updates
+- [x] Add concurrent job processing limits
+
+## Phase 7: S3 Storage & Notifications
+- [x] Implement S3 upload for final videos
+- [x] Create video metadata storage
+- [x] Add download link generation
+- [x] Implement owner notification on completion
+- [x] Add error notification system
+
+## Phase 8: Frontend UI & Dashboard
+- [x] Design and implement landing page
+- [x] Create video creation form with parameters
+- [x] Build video project dashboard
+- [x] Implement real-time progress display
+- [x] Add video preview and download interface
+- [x] Create video history and analytics page
+- [ ] Add user settings and preferences
+
+## Phase 9: Testing & MVP Delivery
+- [x] Write unit tests for core functions
+- [ ] Test complete video generation pipeline
+- [ ] Perform load testing for queue system
+- [ ] Fix bugs and optimize performance
+- [ ] Create user documentation
+- [x] Deploy MVP and create first checkpoint
+
+## Future Enhancements (Post-MVP)
+- [ ] Add multiple voice options
+- [ ] Implement custom animation styles
+- [ ] Add video editing capabilities
+- [ ] Create template library
+- [ ] Add batch video generation
+- [ ] Implement analytics dashboard
+- [ ] Add payment and subscription system

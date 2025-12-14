@@ -1,11 +1,26 @@
-import { eq } from "drizzle-orm";
+// Saeed Alaediny @ 2025
+import { eq, desc, and } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { 
+  InsertUser, 
+  users, 
+  videoProjects, 
+  InsertVideoProject,
+  VideoProject,
+  videoScenes,
+  InsertVideoScene,
+  VideoScene,
+  processingJobs,
+  InsertProcessingJob,
+  ProcessingJob,
+  userSettings,
+  InsertUserSettings,
+  UserSettings
+} from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
-// Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
@@ -85,8 +100,128 @@ export async function getUserByOpenId(openId: string) {
   }
 
   const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
-
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// ============ Video Projects ============
+
+export async function createVideoProject(project: InsertVideoProject): Promise<VideoProject> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(videoProjects).values(project);
+  const insertedId = Number(result[0].insertId);
+  
+  const inserted = await db.select().from(videoProjects).where(eq(videoProjects.id, insertedId)).limit(1);
+  if (!inserted[0]) throw new Error("Failed to retrieve inserted project");
+  
+  return inserted[0];
+}
+
+export async function getVideoProjectById(id: number): Promise<VideoProject | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const result = await db.select().from(videoProjects).where(eq(videoProjects.id, id)).limit(1);
+  return result[0];
+}
+
+export async function getUserVideoProjects(userId: number): Promise<VideoProject[]> {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return db.select().from(videoProjects)
+    .where(eq(videoProjects.userId, userId))
+    .orderBy(desc(videoProjects.createdAt));
+}
+
+export async function updateVideoProject(id: number, updates: Partial<VideoProject>): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db.update(videoProjects).set(updates).where(eq(videoProjects.id, id));
+}
+
+// ============ Video Scenes ============
+
+export async function createVideoScene(scene: InsertVideoScene): Promise<VideoScene> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(videoScenes).values(scene);
+  const insertedId = Number(result[0].insertId);
+  
+  const inserted = await db.select().from(videoScenes).where(eq(videoScenes.id, insertedId)).limit(1);
+  if (!inserted[0]) throw new Error("Failed to retrieve inserted scene");
+  
+  return inserted[0];
+}
+
+export async function getProjectScenes(projectId: number): Promise<VideoScene[]> {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return db.select().from(videoScenes)
+    .where(eq(videoScenes.projectId, projectId))
+    .orderBy(videoScenes.sceneNumber);
+}
+
+// ============ Processing Jobs ============
+
+export async function createProcessingJob(job: InsertProcessingJob): Promise<ProcessingJob> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(processingJobs).values(job);
+  const insertedId = Number(result[0].insertId);
+  
+  const inserted = await db.select().from(processingJobs).where(eq(processingJobs.id, insertedId)).limit(1);
+  if (!inserted[0]) throw new Error("Failed to retrieve inserted job");
+  
+  return inserted[0];
+}
+
+export async function getProcessingJobByProjectId(projectId: number): Promise<ProcessingJob | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const result = await db.select().from(processingJobs)
+    .where(eq(processingJobs.projectId, projectId))
+    .limit(1);
+  return result[0];
+}
+
+export async function getPendingJobs(): Promise<ProcessingJob[]> {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return db.select().from(processingJobs)
+    .where(eq(processingJobs.status, "pending"))
+    .orderBy(desc(processingJobs.priority), processingJobs.createdAt);
+}
+
+export async function updateProcessingJob(id: number, updates: Partial<ProcessingJob>): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db.update(processingJobs).set(updates).where(eq(processingJobs.id, id));
+}
+
+// ============ User Settings ============
+
+export async function getUserSettings(userId: number): Promise<UserSettings | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const result = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1);
+  return result[0];
+}
+
+export async function upsertUserSettings(settings: InsertUserSettings): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db.insert(userSettings).values(settings).onDuplicateKeyUpdate({
+    set: settings,
+  });
+}
