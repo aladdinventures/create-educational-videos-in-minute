@@ -1,0 +1,1 @@
+ALTER TABLE `video_projects` ADD `ttsProvider` enum('elevenlabs','llm') DEFAULT 'elevenlabs';

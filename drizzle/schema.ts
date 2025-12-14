@@ -64,6 +64,7 @@ export const videoProjects = mysqlTable("video_projects", {
   
   // Generated content references
   scriptContent: text("scriptContent"),
+  ttsProvider: mysqlEnum("ttsProvider", ["elevenlabs", "llm"]).default("elevenlabs"),
   audioFileKey: varchar("audioFileKey", { length: 500 }),
   audioUrl: varchar("audioUrl", { length: 1000 }),
   videoFileKey: varchar("videoFileKey", { length: 500 }),

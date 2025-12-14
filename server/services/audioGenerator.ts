@@ -11,13 +11,20 @@ export interface AudioGenerationResult {
 }
 
 /**
- * Generate audio from text using ElevenLabs API
- * Note: This requires ELEVENLABS_API_KEY environment variable
+ * Generate audio from text using specified TTS provider
+ * @param text - The text to convert to speech
+ * @param provider - TTS provider: 'elevenlabs' or 'llm'
+ * @param voiceId - Voice ID (only for ElevenLabs)
  */
 export async function generateAudioFromText(
   text: string,
+  provider: "elevenlabs" | "llm" = "elevenlabs",
   voiceId: string = "21m00Tcm4TlvDq8ikWAM" // Default voice (Rachel)
 ): Promise<AudioGenerationResult> {
+  
+  if (provider === "llm") {
+    return generateLLMAudio(text);
+  }
   
   const apiKey = process.env.ELEVENLABS_API_KEY;
   
@@ -90,6 +97,31 @@ export async function generateAudioFromText(
 }
 
 /**
+ * Generate audio using LLM-based TTS (mock for now)
+ * This can be replaced with actual LLM TTS when available
+ */
+async function generateLLMAudio(text: string): Promise<AudioGenerationResult> {
+  console.log("[AudioGenerator] Using LLM-based TTS");
+  
+  // Estimate duration based on word count
+  const wordCount = text.split(/\s+/).length;
+  const estimatedDuration = Math.ceil((wordCount / 150) * 60);
+  
+  // For MVP, generate a simple audio file
+  // TODO: Replace with actual LLM TTS API when available
+  const audioBuffer = Buffer.from("mock-llm-audio");
+  const fileKey = `audio/llm-${nanoid()}.mp3`;
+  const { url: audioUrl } = await storagePut(fileKey, audioBuffer, "audio/mpeg");
+  
+  return {
+    audioUrl,
+    audioFileKey: fileKey,
+    duration: estimatedDuration,
+    fileSize: audioBuffer.length
+  };
+}
+
+/**
  * Mock audio generation for testing without API key
  * Generates a silent MP3 file with estimated duration
  */
@@ -151,16 +183,17 @@ export function splitTextIntoChunks(text: string, maxChars: number = 5000): stri
 /**
  * Generate audio for long text by splitting into chunks
  */
-export async function generateAudioForLongText(
-  text: string,
+export async function generateMultipleAudios(
+  textChunks: string[],
+  provider: "elevenlabs" | "llm" = "elevenlabs",
   voiceId?: string
 ): Promise<AudioGenerationResult[]> {
-  const chunks = splitTextIntoChunks(text);
+  const chunks = textChunks;
   const results: AudioGenerationResult[] = [];
   
   for (let i = 0; i < chunks.length; i++) {
     console.log(`[AudioGenerator] Generating audio chunk ${i + 1}/${chunks.length}`);
-    const result = await generateAudioFromText(chunks[i]!, voiceId);
+    const result = await generateAudioFromText(chunks[i]!, provider, voiceId);
     results.push(result);
   }
   

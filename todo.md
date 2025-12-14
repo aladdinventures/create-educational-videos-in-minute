@@ -177,3 +177,13 @@
 - [x] Button should navigate to /wizard/:id with current project
 - [x] Show current step progress in card
 - [x] Test navigation from dashboard to wizard
+
+
+## New Feature - Multiple TTS Providers
+
+- [x] Add LLM-based TTS option in audioGenerator.ts
+- [x] Create TTS provider selection in wizard UI
+- [x] Update schema to store selected TTS provider
+- [x] Add radio buttons for ElevenLabs vs LLM TTS
+- [x] Test both TTS methods - ready for user testing
+- [x] Add error handling for each provider

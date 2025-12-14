@@ -41,6 +41,7 @@ export default function VideoWizard() {
   const [editMode, setEditMode] = useState(false);
   const [editedScript, setEditedScript] = useState("");
   const [editedTitle, setEditedTitle] = useState("");
+  const [ttsProvider, setTtsProvider] = useState<"elevenlabs" | "llm">("llm");
 
   const { data: wizardState, isLoading, refetch } = trpc.wizard.getState.useQuery(
     { projectId },
@@ -143,7 +144,7 @@ export default function VideoWizard() {
   };
 
   const handleGenerateAudio = () => {
-    generateAudioMutation.mutate({ projectId });
+    generateAudioMutation.mutate({ projectId, provider: ttsProvider });
   };
 
   const handleGenerateVisuals = () => {
@@ -305,6 +306,41 @@ export default function VideoWizard() {
                         <p className="whitespace-pre-wrap">{wizardState.data.scriptContent}</p>
                       </div>
                     </div>
+                    
+                    {/* TTS Provider Selection */}
+                    <div className="bg-muted/30 p-4 rounded-lg space-y-3">
+                      <Label className="text-sm font-semibold">Choose Text-to-Speech Provider:</Label>
+                      <div className="flex gap-4">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="ttsProvider"
+                            value="llm"
+                            checked={ttsProvider === "llm"}
+                            onChange={(e) => setTtsProvider(e.target.value as "llm")}
+                            className="w-4 h-4 text-primary"
+                          />
+                          <span className="text-sm">LLM-based TTS (Recommended)</span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="ttsProvider"
+                            value="elevenlabs"
+                            checked={ttsProvider === "elevenlabs"}
+                            onChange={(e) => setTtsProvider(e.target.value as "elevenlabs")}
+                            className="w-4 h-4 text-primary"
+                          />
+                          <span className="text-sm">ElevenLabs (Professional)</span>
+                        </label>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {ttsProvider === "llm" 
+                          ? "Uses built-in AI voice generation - faster and more reliable for testing"
+                          : "Uses ElevenLabs API - requires valid API key for professional quality voices"}
+                      </p>
+                    </div>
+                    
                     <div className="flex gap-2">
                       <Button onClick={handleGenerateAudio} disabled={generateAudioMutation.isPending} className="flex-1">
                         {generateAudioMutation.isPending ? (

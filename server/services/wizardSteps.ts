@@ -77,7 +77,10 @@ export async function updateScriptStep(
 /**
  * Step 3: Generate audio from approved script
  */
-export async function generateAudioStep(projectId: number): Promise<{
+export async function generateAudioStep(
+  projectId: number,
+  provider: "elevenlabs" | "llm" = "elevenlabs"
+): Promise<{
   audioUrl: string;
   duration: number;
 }> {
@@ -96,7 +99,7 @@ export async function generateAudioStep(projectId: number): Promise<{
       progress: 30
     });
 
-    const audioResult = await generateAudioFromText(project.scriptContent);
+    const audioResult = await generateAudioFromText(project.scriptContent, provider);
 
     await updateVideoProject(projectId, {
       audioFileKey: audioResult.audioFileKey,

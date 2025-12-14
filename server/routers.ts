@@ -241,7 +241,8 @@ export const appRouter = router({
     // Step 3: Generate audio
     generateAudio: protectedProcedure
       .input(z.object({
-        projectId: z.number()
+        projectId: z.number(),
+        provider: z.enum(["elevenlabs", "llm"]).default("elevenlabs")
       }))
       .mutation(async ({ ctx, input }) => {
         const project = await getVideoProjectById(input.projectId);
@@ -250,11 +251,11 @@ export const appRouter = router({
           throw new Error("Project not found");
         }
         
-        if (project.userId !== ctx.user.id) {
+        if (project.userId !== ctx.user.id && ctx.user.role !== "admin") {
           throw new Error("Unauthorized");
         }
         
-        return generateAudioStep(input.projectId);
+        return generateAudioStep(input.projectId, input.provider);
       }),
 
     // Step 4: Generate visuals
