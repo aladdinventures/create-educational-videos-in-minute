@@ -431,3 +431,82 @@ export async function getWizardState(projectId: number): Promise<{
     data: stepData
   };
 }
+
+
+/**
+ * Regenerate a specific scene image
+ */
+export async function regenerateSceneImage(
+  projectId: number,
+  sceneNumber: number
+): Promise<{ success: boolean; imageUrl: string }> {
+  const project = await getVideoProjectById(projectId);
+  if (!project) {
+    throw new Error("Project not found");
+  }
+
+  // Get the scene from database
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  const { eq, and } = await import("drizzle-orm");
+  const [scene] = await db
+    .select()
+    .from(videoScenes)
+    .where(
+      and(
+        eq(videoScenes.projectId, projectId),
+        eq(videoScenes.sceneNumber, sceneNumber)
+      )
+    )
+    .limit(1);
+
+  if (!scene) {
+    throw new Error(`Scene ${sceneNumber} not found`);
+  }
+
+  console.log(`[RegenerateScene] Regenerating scene ${sceneNumber} for project ${projectId}`);
+
+  // Generate new image for this scene
+  const { generateSceneImages } = await import("./visualGenerator");
+  
+  const sceneData = {
+    sceneNumber: scene.sceneNumber,
+    description: scene.scriptText, // Use scriptText as description
+    scriptText: scene.scriptText,
+    visualType: scene.visualType as "text" | "icon" | "illustration",
+    startTime: scene.audioStartTime / 1000,
+    endTime: scene.audioEndTime / 1000,
+    duration: scene.duration / 1000
+  };
+
+  const sceneImages = await generateSceneImages([sceneData]);
+  const newImage = sceneImages.get(sceneNumber);
+
+  if (!newImage || !newImage.url) {
+    throw new Error("Failed to generate new scene image");
+  }
+
+  // Update scene in database
+  await db
+    .update(videoScenes)
+    .set({
+      imageUrl: newImage.url,
+      visualData: JSON.stringify(newImage.data || {})
+    })
+    .where(
+      and(
+        eq(videoScenes.projectId, projectId),
+        eq(videoScenes.sceneNumber, sceneNumber)
+      )
+    );
+
+  console.log(`[RegenerateScene] Scene ${sceneNumber} regenerated successfully`);
+
+  return {
+    success: true,
+    imageUrl: newImage.url
+  };
+}

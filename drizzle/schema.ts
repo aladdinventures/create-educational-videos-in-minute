@@ -31,6 +31,7 @@ export const videoProjects = mysqlTable("video_projects", {
   topic: text("topic").notNull(),
   duration: int("duration").notNull(), // in seconds (60-1800)
   contentStyle: varchar("contentStyle", { length: 100 }).default("educational").notNull(),
+  introDuration: int("introDuration").default(3).notNull(), // intro duration in seconds (1-5)
   
   // Wizard mode: manual (step-by-step) or auto (fully automated)
   mode: mysqlEnum("mode", ["manual", "auto"]).default("manual").notNull(),

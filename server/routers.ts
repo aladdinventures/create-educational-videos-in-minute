@@ -295,6 +295,27 @@ export const appRouter = router({
         
         return renderFinalVideoStep(input.projectId);
       }),
+
+    // Regenerate a specific scene
+    regenerateScene: protectedProcedure
+      .input(z.object({
+        projectId: z.number(),
+        sceneNumber: z.number()
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const project = await getVideoProjectById(input.projectId);
+        
+        if (!project) {
+          throw new Error("Project not found");
+        }
+        
+        if (project.userId !== ctx.user.id) {
+          throw new Error("Unauthorized");
+        }
+        
+        const { regenerateSceneImage } = await import("./services/wizardSteps");
+        return regenerateSceneImage(input.projectId, input.sceneNumber);
+      }),
   }),
 
   settings: router({

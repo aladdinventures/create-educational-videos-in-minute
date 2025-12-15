@@ -289,3 +289,19 @@
 - [ ] Test complete flow with thumbnail and gallery
 - [ ] Verify thumbnail appears at video start
 - [ ] Create checkpoint after implementation
+
+
+## Feature - Intro Duration Slider & Scene Regeneration
+
+- [x] Add introDuration field to videoProjects schema (default 3s)
+- [x] Run database migration (pnpm db:push)
+- [ ] Add slider to video creation form (1-5 seconds) - TODO
+- [ ] Update generateVisualsStep to use custom intro duration - TODO
+- [x] Create regenerateScene tRPC mutation
+- [x] Create regenerateSceneImage function in wizardSteps
+- [x] Add "Regenerate Scene" button to each scene card
+- [x] Implement loading state for scene regeneration (spinner)
+- [x] Update scene image and data after regeneration (auto refetch)
+- [ ] Test intro duration customization - pending slider
+- [ ] Test single scene regeneration
+- [ ] Create checkpoint after implementation

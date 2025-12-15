@@ -1,0 +1,1 @@
+ALTER TABLE `video_projects` ADD `introDuration` int DEFAULT 3 NOT NULL;

@@ -18,6 +18,7 @@ import {
   Loader2,
   ArrowRight,
   ArrowLeft,
+  RefreshCw,
   Sparkles,
   Play,
   Download,
@@ -98,6 +99,16 @@ export default function VideoWizard() {
     },
     onError: (error) => {
       toast.error("Failed to render video", { description: error.message });
+    }
+  });
+
+  const regenerateSceneMutation = trpc.wizard.regenerateScene.useMutation({
+    onSuccess: () => {
+      toast.success("Scene regenerated!");
+      refetch();
+    },
+    onError: (error) => {
+      toast.error("Failed to regenerate scene", { description: error.message });
     }
   });
 
@@ -476,22 +487,42 @@ export default function VideoWizard() {
                                 {(scene.duration / 1000).toFixed(1)}s • {scene.visualType}
                               </p>
                             </div>
-                            {scene.imageUrl && (
+                            <div className="flex gap-1">
+                              {scene.imageUrl && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm"
+                                  className="h-8 w-8 p-0"
+                                  onClick={() => {
+                                    const a = document.createElement("a");
+                                    a.href = scene.imageUrl;
+                                    a.download = `scene-${scene.sceneNumber}.png`;
+                                    a.click();
+                                    toast.success(`Scene ${scene.sceneNumber} download started`);
+                                  }}
+                                >
+                                  <Download className="h-4 w-4" />
+                                </Button>
+                              )}
                               <Button 
                                 variant="ghost" 
                                 size="sm"
                                 className="h-8 w-8 p-0"
+                                disabled={regenerateSceneMutation.isPending}
                                 onClick={() => {
-                                  const a = document.createElement("a");
-                                  a.href = scene.imageUrl;
-                                  a.download = `scene-${scene.sceneNumber}.png`;
-                                  a.click();
-                                  toast.success(`Scene ${scene.sceneNumber} download started`);
+                                  regenerateSceneMutation.mutate({
+                                    projectId: parseInt(id!),
+                                    sceneNumber: scene.sceneNumber
+                                  });
                                 }}
                               >
-                                <Download className="h-4 w-4" />
+                                {regenerateSceneMutation.isPending ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <RefreshCw className="h-4 w-4" />
+                                )}
                               </Button>
-                            )}
+                            </div>
                           </div>
                           {scene.imageUrl ? (
                             <img
