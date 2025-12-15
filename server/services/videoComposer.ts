@@ -635,7 +635,7 @@ export async function composeRemotionVideo(
     // Bundle Remotion project
     console.log("[RemotionComposer] Bundling Remotion project...");
     const bundleLocation = await bundle({
-      entryPoint: path.join(__dirname, "../remotion/Root.tsx"),
+      entryPoint: path.join(__dirname, "../remotion/index.tsx"),
       webpackOverride: (config: any) => config,
     });
 

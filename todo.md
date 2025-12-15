@@ -363,3 +363,11 @@
 - [x] Server restarted with fix
 - [x] Test Remotion rendering after fix
 - [x] Create checkpoint with fix
+
+## Bug - Remotion registerRoot Error
+
+- [x] Create index.tsx entry point with registerRoot()
+- [x] Update videoComposer.ts to use index.tsx as entry point
+- [x] Server restarted successfully
+- [ ] Test Remotion rendering with new configuration (pending user test)
+- [x] Create checkpoint after fix
