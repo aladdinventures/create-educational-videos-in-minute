@@ -290,3 +290,147 @@ async function cleanupTempDir(dirPath: string): Promise<void> {
     console.error("[VideoComposer] Error cleaning up temp dir:", error);
   }
 }
+
+/**
+ * Compose video with multiple scenes (slideshow)
+ * Each scene has its own image with fade transitions
+ */
+export async function composeSceneBasedVideo(
+  audioUrl: string,
+  scenes: Array<{ scene: VideoScene; visual: VisualAsset }>,
+  projectId: number
+): Promise<VideoCompositionResult> {
+  const tempDir = `/tmp/video-${projectId}-${nanoid()}`;
+  
+  try {
+    await mkdir(tempDir, { recursive: true });
+    
+    console.log(`[VideoComposer] Creating scene-based video with ${scenes.length} scenes`);
+    
+    // Download audio
+    const audioPath = path.join(tempDir, "audio.mp3");
+    const audioResponse = await fetch(audioUrl);
+    if (!audioResponse.ok) {
+      throw new Error(`Failed to download audio: ${audioResponse.statusText}`);
+    }
+    await writeFile(audioPath, Buffer.from(await audioResponse.arrayBuffer()));
+    
+    // Download/create images for each scene
+    const imagePaths: string[] = [];
+    for (let i = 0; i < scenes.length; i++) {
+      const scene = scenes[i]!;
+      const imagePath = path.join(tempDir, `scene-${i}.png`);
+      
+      if (scene.visual.type === "text") {
+        // Create text image using ImageMagick
+        await createTextImage(
+          scene.visual.data.text || scene.scene.scriptText,
+          imagePath,
+          scene.visual.data.backgroundColor || "#FDB022",
+          scene.visual.data.color || "#FFFFFF"
+        );
+      } else if (scene.visual.url) {
+        // Download existing image
+        const imageResponse = await fetch(scene.visual.url);
+        if (!imageResponse.ok) {
+          console.warn(`[VideoComposer] Failed to download image for scene ${i}, creating text fallback`);
+          await createTextImage(
+            scene.scene.scriptText,
+            imagePath,
+            "#FDB022",
+            "#FFFFFF"
+          );
+        } else {
+          await writeFile(imagePath, Buffer.from(await imageResponse.arrayBuffer()));
+        }
+      } else {
+        // Fallback: create text image
+        await createTextImage(
+          scene.scene.scriptText,
+          imagePath,
+          "#FDB022",
+          "#FFFFFF"
+        );
+      }
+      
+      imagePaths.push(imagePath);
+    }
+    
+    // Build FFmpeg filter complex for slideshow with fade transitions
+    let filterComplex = "";
+    let inputs = "";
+    
+    for (let i = 0; i < scenes.length; i++) {
+      const scene = scenes[i]!;
+      const duration = scene.scene.duration / 1000; // convert ms to seconds
+      
+      inputs += `-loop 1 -t ${duration} -i "${imagePaths[i]}" `;
+      
+      // Scale and pad to 1920x1080, add fade transitions
+      filterComplex += `[${i}:v]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1`;
+      
+      // Add fade in at the start
+      filterComplex += `,fade=t=in:st=0:d=0.5`;
+      
+      // Add fade out at the end (except for last scene)
+      if (i < scenes.length - 1) {
+        filterComplex += `,fade=t=out:st=${duration - 0.5}:d=0.5`;
+      }
+      
+      filterComplex += `[v${i}];`;
+    }
+    
+    // Concat all scenes
+    filterComplex += scenes.map((_, i) => `[v${i}]`).join('') + 
+      `concat=n=${scenes.length}:v=1:a=0[outv]`;
+    
+    const outputPath = path.join(tempDir, "output.mp4");
+    
+    console.log("[VideoComposer] Building slideshow with FFmpeg...");
+    
+    const ffmpegCommand = 
+      `ffmpeg ${inputs} -i "${audioPath}" ` +
+      `-filter_complex "${filterComplex}" ` +
+      `-map "[outv]" -map ${scenes.length}:a ` +
+      `-c:v libx264 -preset fast -crf 23 ` +
+      `-c:a aac -b:a 192k ` +
+      `-pix_fmt yuv420p ` +
+      `-shortest ` +
+      `-y "${outputPath}"`;
+    
+    console.log("[VideoComposer] FFmpeg command:", ffmpegCommand.substring(0, 200) + "...");
+    
+    await execAsync(ffmpegCommand);
+    
+    console.log("[VideoComposer] Slideshow video created successfully");
+    
+    // Upload to S3
+    const videoBuffer = await import("fs/promises").then(fs => fs.readFile(outputPath));
+    const fileKey = `videos/${projectId}-${nanoid()}.mp4`;
+    
+    console.log("[VideoComposer] Uploading to S3...");
+    
+    const { url: videoUrl } = await storagePut(fileKey, videoBuffer, "video/mp4");
+    
+    console.log("[VideoComposer] Video uploaded:", videoUrl);
+    
+    // Get file size and duration
+    const stats = await import("fs/promises").then(fs => fs.stat(outputPath));
+    const totalDuration = scenes.reduce((sum, s) => sum + (s.scene.duration / 1000), 0);
+    
+    // Cleanup
+    await cleanupTempDir(tempDir);
+    
+    return {
+      videoUrl,
+      videoFileKey: fileKey,
+      duration: Math.round(totalDuration),
+      fileSize: stats.size
+    };
+    
+  } catch (error) {
+    console.error("[VideoComposer] Error composing scene-based video:", error);
+    await cleanupTempDir(tempDir).catch(() => {});
+    throw new Error(`Failed to compose scene-based video: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}

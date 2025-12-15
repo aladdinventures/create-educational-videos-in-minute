@@ -165,3 +165,45 @@ export async function generateVideoThumbnail(
     throw new Error("Failed to generate thumbnail");
   }
 }
+
+
+/**
+ * Generate images for multiple scenes
+ * Creates a visual asset for each scene in the timeline
+ */
+export async function generateSceneImages(
+  scenes: Array<{ sceneNumber: number; description: string; visualType: string }>
+): Promise<Map<number, VisualAsset>> {
+  const sceneImages = new Map<number, VisualAsset>();
+  
+  console.log(`[VisualGenerator] Generating images for ${scenes.length} scenes...`);
+  
+  for (const scene of scenes) {
+    try {
+      console.log(`[VisualGenerator] Scene ${scene.sceneNumber}: ${scene.visualType} - ${scene.description.substring(0, 50)}...`);
+      
+      const visual = await generateSceneVisual(
+        scene.description,
+        scene.visualType
+      );
+      
+      sceneImages.set(scene.sceneNumber, visual);
+      
+    } catch (error) {
+      console.error(`[VisualGenerator] Error generating scene ${scene.sceneNumber}:`, error);
+      
+      // Fallback to text visual
+      sceneImages.set(scene.sceneNumber, {
+        type: "text",
+        data: {
+          text: scene.description,
+          color: "#FFFFFF",
+          backgroundColor: "#FDB022"
+        }
+      });
+    }
+  }
+  
+  console.log(`[VisualGenerator] Successfully generated ${sceneImages.size} scene images`);
+  return sceneImages;
+}

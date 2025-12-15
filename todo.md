@@ -254,3 +254,23 @@
 - [x] Activated video rendering in renderFinalVideoStep
 - [ ] Test download functionality with new project
 - [ ] Verify UI shows video player and download button
+
+
+## Feature - Phase 1: Scene-Based Slideshow Implementation
+
+- [x] Update database schema to add scene timeline fields - already exists!
+- [x] Add videoScenes table for storing individual scenes - already exists!
+- [x] Run database migration (pnpm db:push) - not needed
+- [x] Modify contentGenerator to generate scene timeline with timing
+- [x] Added generateSceneDescriptionsWithTiming function
+- [x] Added fallback scene generation for LLM failures
+- [x] Update visualGenerator to create images for each scene
+- [x] Added generateSceneImages function
+- [x] Implement slideshow composition in videoComposer with FFmpeg
+- [x] Added composeSceneBasedVideo function with fade transitions
+- [x] Update wizardSteps to use scene-based rendering
+- [x] generateVisualsStep now creates and saves scenes to DB
+- [x] renderFinalVideoStep now uses composeSceneBasedVideo
+- [ ] Test complete flow with new project
+- [ ] Verify scene transitions and timing
+- [ ] Create checkpoint after successful implementation

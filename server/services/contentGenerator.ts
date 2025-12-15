@@ -204,3 +204,158 @@ visualType must be one of: "icon", "text", or "illustration"`;
     throw new Error(`Failed to generate scene descriptions: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }
+
+export interface SceneTimeline {
+  sceneNumber: number;
+  scriptText: string;
+  startTime: number; // seconds
+  endTime: number;   // seconds
+  duration: number;  // seconds
+  visualType: "text" | "icon" | "illustration";
+  description: string;
+}
+
+/**
+ * Generate scene timeline with timing information
+ * Divides script into 5-8 scenes with accurate timing based on audio duration
+ */
+export async function generateSceneDescriptionsWithTiming(
+  script: string,
+  audioDuration: number
+): Promise<SceneTimeline[]> {
+  const prompt = `Given the following educational video script and total audio duration, 
+divide it into 5-8 scenes with timing information.
+
+Script:
+${script}
+
+Total Audio Duration: ${audioDuration} seconds
+
+For each scene, provide:
+1. Scene number (starting from 1)
+2. Script text (the exact portion of the script for this scene)
+3. Start time (in seconds, starting from 0)
+4. End time (in seconds)
+5. Duration (end time - start time)
+6. Visual type (choose from: "text", "icon", "illustration")
+7. Visual description (what should be shown in this scene)
+
+IMPORTANT:
+- Divide the script evenly based on natural sentence breaks
+- Ensure total duration matches the audio duration
+- Each scene should be 5-12 seconds long
+- Choose visual types that match the content
+
+Return ONLY valid JSON with this exact structure:
+{
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "scriptText": "...",
+      "startTime": 0,
+      "endTime": 8.5,
+      "duration": 8.5,
+      "visualType": "illustration",
+      "description": "..."
+    }
+  ]
+}`;
+
+  try {
+    const response = await invokeLLM({
+      messages: [
+        { role: "system", content: "You are an expert video editor. Return only valid JSON, no markdown formatting." },
+        { role: "user", content: prompt }
+      ]
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      throw new Error("No content returned from LLM");
+    }
+
+    console.log("[ContentGenerator] LLM response for scene timeline:", typeof content === 'string' ? content.substring(0, 200) : JSON.stringify(content).substring(0, 200));
+
+    // Parse JSON (with same cleanup as generateSceneDescriptions)
+    let jsonContent = typeof content === 'string' ? content.trim() : JSON.stringify(content);
+    
+    // Remove markdown code blocks
+    jsonContent = jsonContent.replace(/```json\s*/g, '').replace(/```\s*/g, '');
+    
+    // Try to extract JSON
+    const jsonMatch = jsonContent.match(/\{[\s\S]*\}/) || jsonContent.match(/\[[\s\S]*\]/);
+    if (!jsonMatch) {
+      throw new Error("No JSON found in LLM response");
+    }
+    
+    const parsed = JSON.parse(jsonMatch[0]);
+    
+    // Handle both formats
+    const scenes = Array.isArray(parsed) ? parsed : (parsed.scenes || []);
+    
+    if (!scenes || scenes.length === 0) {
+      throw new Error("No scenes found in parsed JSON");
+    }
+
+    console.log(`[ContentGenerator] Generated ${scenes.length} scenes with timing`);
+    return scenes;
+    
+  } catch (error) {
+    console.error("[ContentGenerator] Error generating scene timeline:", error);
+    
+    // Fallback: split script by sentences
+    return fallbackSceneGeneration(script, audioDuration);
+  }
+}
+
+/**
+ * Fallback scene generation when LLM fails
+ * Splits script into scenes based on sentences
+ */
+function fallbackSceneGeneration(script: string, totalDuration: number): SceneTimeline[] {
+  console.log("[ContentGenerator] Using fallback scene generation");
+  
+  const sentences = script.match(/[^.!?]+[.!?]+/g) || [script];
+  const targetSceneCount = Math.min(8, Math.max(5, sentences.length));
+  const sentencesPerScene = Math.ceil(sentences.length / targetSceneCount);
+  
+  const scenes: SceneTimeline[] = [];
+  let currentTime = 0;
+  
+  for (let i = 0; i < targetSceneCount; i++) {
+    const start = i * sentencesPerScene;
+    const end = Math.min((i + 1) * sentencesPerScene, sentences.length);
+    const sceneText = sentences.slice(start, end).join(' ').trim();
+    
+    if (!sceneText) continue;
+    
+    const wordCount = sceneText.split(/\s+/).length;
+    const duration = Math.max(5, Math.min(12, (wordCount / 150) * 60));
+    
+    scenes.push({
+      sceneNumber: i + 1,
+      scriptText: sceneText,
+      startTime: currentTime,
+      endTime: currentTime + duration,
+      duration,
+      visualType: i % 3 === 0 ? "illustration" : (i % 3 === 1 ? "icon" : "text"),
+      description: `Visual for: ${sceneText.substring(0, 50)}...`
+    });
+    
+    currentTime += duration;
+  }
+  
+  // Adjust timing to match total duration
+  if (scenes.length > 0) {
+    const totalSceneDuration = scenes[scenes.length - 1]!.endTime;
+    const ratio = totalDuration / totalSceneDuration;
+    
+    scenes.forEach((scene, i) => {
+      scene.startTime = scene.startTime * ratio;
+      scene.endTime = scene.endTime * ratio;
+      scene.duration = scene.endTime - scene.startTime;
+    });
+  }
+  
+  return scenes;
+}

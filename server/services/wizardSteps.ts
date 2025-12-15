@@ -1,8 +1,11 @@
 // Saeed Alaediny @ 2025
-import { getVideoProjectById, updateVideoProject } from "../db";
-import { generateVideoScript, generateSceneDescriptions } from "./contentGenerator";
+import { getVideoProjectById, updateVideoProject, getDb } from "../db";
+import { videoScenes } from "../../drizzle/schema";
+import { generateVideoScript, generateSceneDescriptions, generateSceneDescriptionsWithTiming } from "./contentGenerator";
+import { generateVideoThumbnail, generateSceneImages, generateSceneVisual } from "./visualGenerator";
 import { generateAudioFromText } from "./audioGenerator";
-import { generateSceneVisual, generateVideoThumbnail } from "./visualGenerator";
+import { composeSimpleVideo, composeSceneBasedVideo } from "./videoComposer";
+import type { VisualAsset } from "./visualGenerator";
 import { notifyOwner } from "../_core/notification";
 
 /**
@@ -144,18 +147,47 @@ export async function generateVisualsStep(projectId: number): Promise<{
       progress: 55
     });
 
-    // Parse script sections (simplified - in production, store sections separately)
-    const sections = project.scriptContent.split("\n\n").map((text, i) => ({
-      type: (i === 0 ? "intro" : "main") as "intro" | "main" | "conclusion",
-      text,
-      duration: Math.floor(project.duration / 3),
-      keyPoints: []
-    }));
+    // Get audio duration for timing
+    const audioDuration = project.videoDurationActual || project.duration;
+    
+    console.log(`[WizardSteps] Generating scene timeline for ${audioDuration}s audio`);
 
-    // Generate scene descriptions
-    const sceneDescriptions = await generateSceneDescriptions(sections);
+    // Generate scene timeline with timing information
+    const sceneTimeline = await generateSceneDescriptionsWithTiming(
+      project.scriptContent,
+      audioDuration
+    );
+    
+    console.log(`[WizardSteps] Generated ${sceneTimeline.length} scenes`);
 
-    // Generate thumbnail
+    // Generate images for each scene
+    const sceneImages = await generateSceneImages(sceneTimeline);
+    
+    console.log(`[WizardSteps] Generated ${sceneImages.size} scene images`);
+
+    // Save scenes to database
+    const db = await getDb();
+    if (!db) {
+      throw new Error("Database not available");
+    }
+    
+    for (const sceneData of sceneTimeline) {
+      await db.insert(videoScenes).values({
+        projectId,
+        sceneNumber: sceneData.sceneNumber,
+        scriptText: sceneData.scriptText,
+        duration: Math.round(sceneData.duration * 1000), // convert to ms
+        visualType: sceneData.visualType,
+        visualData: JSON.stringify(sceneImages.get(sceneData.sceneNumber)?.data || {}),
+        imageUrl: sceneImages.get(sceneData.sceneNumber)?.url || null,
+        audioStartTime: Math.round(sceneData.startTime * 1000), // convert to ms
+        audioEndTime: Math.round(sceneData.endTime * 1000) // convert to ms
+      });
+    }
+    
+    console.log(`[WizardSteps] Saved ${sceneTimeline.length} scenes to database`);
+
+    // Generate thumbnail (for preview)
     const thumbnail = await generateVideoThumbnail(project.title, project.topic);
 
     await updateVideoProject(projectId, {
@@ -165,7 +197,11 @@ export async function generateVisualsStep(projectId: number): Promise<{
     });
 
     return {
-      scenes: sceneDescriptions,
+      scenes: sceneTimeline.map(s => ({
+        sceneNumber: s.sceneNumber,
+        description: s.description,
+        visualType: s.visualType
+      })),
       thumbnailUrl: thumbnail.url
     };
   } catch (error) {
@@ -199,21 +235,67 @@ export async function renderFinalVideoStep(projectId: number): Promise<{
       progress: 80
     });
 
-    // For MVP: Create simple video with thumbnail + audio
-    // This creates a video with static thumbnail image and audio overlay
-    console.log("[RenderVideo] Starting video composition...");
+    console.log("[RenderVideo] Starting scene-based video composition...");
     
-    if (!project.thumbnailUrl) {
-      throw new Error("No thumbnail available for video rendering");
+    // Get scenes from database
+    const db = await getDb();
+    if (!db) {
+      throw new Error("Database not available");
     }
-
-    // Import video composer
-    const { composeSimpleVideo } = await import("./videoComposer");
     
-    // Compose video with audio and thumbnail
-    const videoResult = await composeSimpleVideo(
+    const { eq } = await import("drizzle-orm");
+    const projectScenes = await db
+      .select()
+      .from(videoScenes)
+      .where(eq(videoScenes.projectId, projectId))
+      .orderBy(videoScenes.sceneNumber);
+    
+    console.log(`[RenderVideo] Found ${projectScenes.length} scenes for project ${projectId}`);
+    
+    if (projectScenes.length === 0) {
+      // Fallback to simple video if no scenes
+      console.log("[RenderVideo] No scenes found, using simple video composition");
+      
+      if (!project.thumbnailUrl) {
+        throw new Error("No thumbnail available for video rendering");
+      }
+      
+      const videoResult = await composeSimpleVideo(
+        project.audioUrl,
+        project.thumbnailUrl,
+        projectId
+      );
+      
+      await updateVideoProject(projectId, {
+        currentStep: "completed",
+        progress: 100,
+        videoUrl: videoResult.videoUrl,
+        videoFileKey: videoResult.videoFileKey,
+        videoDurationActual: videoResult.duration,
+        fileSize: videoResult.fileSize,
+        completedAt: new Date()
+      });
+      
+      return {
+        videoUrl: videoResult.videoUrl,
+        thumbnailUrl: project.thumbnailUrl
+      };
+    }
+    
+    // Prepare scenes with visuals
+    const scenesWithVisuals = projectScenes.map(scene => ({
+      scene,
+      visual: {
+        type: scene.visualType as "text" | "icon" | "illustration",
+        url: scene.imageUrl || undefined,
+        data: scene.visualData ? JSON.parse(scene.visualData) : {}
+      } as VisualAsset
+    }));
+    
+    // Compose scene-based video
+    const videoResult = await composeSceneBasedVideo(
       project.audioUrl,
-      project.thumbnailUrl,
+      scenesWithVisuals,
       projectId
     );
 
