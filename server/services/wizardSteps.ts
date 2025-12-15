@@ -165,6 +165,10 @@ export async function generateVisualsStep(projectId: number): Promise<{
     
     console.log(`[WizardSteps] Generated ${sceneImages.size} scene images`);
 
+    // Generate thumbnail (for intro/cover)
+    console.log(`[WizardSteps] Generating thumbnail for intro...`);
+    const thumbnail = await generateVideoThumbnail(project.title, project.topic);
+    
     // Save scenes to database
     const db = await getDb();
     if (!db) {
@@ -185,10 +189,20 @@ export async function generateVisualsStep(projectId: number): Promise<{
       });
     }
     
-    console.log(`[WizardSteps] Saved ${sceneTimeline.length} scenes to database`);
-
-    // Generate thumbnail (for preview)
-    const thumbnail = await generateVideoThumbnail(project.title, project.topic);
+    // Add thumbnail as scene #0 (intro)
+    await db.insert(videoScenes).values({
+      projectId,
+      sceneNumber: 0, // Scene 0 = thumbnail/intro
+      scriptText: project.title,
+      duration: 3000, // 3 seconds for intro
+      visualType: "illustration",
+      visualData: JSON.stringify({}),
+      imageUrl: thumbnail.url,
+      audioStartTime: 0,
+      audioEndTime: 3000
+    });
+    
+    console.log(`[WizardSteps] Saved ${sceneTimeline.length + 1} scenes (including thumbnail intro) to database`);
 
     await updateVideoProject(projectId, {
       thumbnailUrl: thumbnail.url,
@@ -375,6 +389,27 @@ export async function getWizardState(projectId: number): Promise<{
       project.currentStep === "rendering" ||
       project.currentStep === "completed") {
     stepData.thumbnailUrl = project.thumbnailUrl;
+    
+    // Load scenes from database
+    const db = await getDb();
+    if (db) {
+      const { eq } = await import("drizzle-orm");
+      const projectScenes = await db
+        .select()
+        .from(videoScenes)
+        .where(eq(videoScenes.projectId, projectId))
+        .orderBy(videoScenes.sceneNumber);
+      
+      stepData.scenes = projectScenes.map(scene => ({
+        sceneNumber: scene.sceneNumber,
+        scriptText: scene.scriptText,
+        duration: scene.duration,
+        visualType: scene.visualType,
+        imageUrl: scene.imageUrl,
+        audioStartTime: scene.audioStartTime,
+        audioEndTime: scene.audioEndTime
+      }));
+    }
   }
 
   if (project.currentStep === "completed") {

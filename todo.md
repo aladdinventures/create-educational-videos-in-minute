@@ -274,3 +274,18 @@
 - [ ] Test complete flow with new project
 - [ ] Verify scene transitions and timing
 - [ ] Create checkpoint after successful implementation
+
+
+## Feature - Add Thumbnail as First Scene & Scene Gallery
+
+- [x] Review current thumbnail generation in generateVisualsStep
+- [x] Add thumbnail as scene #0 (intro) in scene timeline - 3 seconds
+- [x] Update composeSceneBasedVideo to include thumbnail scene - automatic
+- [x] Create scene gallery UI component in VideoWizard
+- [x] Display all scenes with thumbnails in Visual Review - grid layout
+- [x] Add download button for each scene image
+- [x] Add timing information for each scene - duration + type
+- [x] Added scenes to getWizardState for frontend access
+- [ ] Test complete flow with thumbnail and gallery
+- [ ] Verify thumbnail appears at video start
+- [ ] Create checkpoint after implementation

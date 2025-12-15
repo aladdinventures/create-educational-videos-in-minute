@@ -460,10 +460,64 @@ export default function VideoWizard() {
             {/* Visual Review */}
             {wizardState.currentStep === "visual_review" && (
               <div className="space-y-4">
-                <div className="bg-muted/50 p-6 rounded-lg space-y-4">
-                  <div className="flex items-start justify-between">
-                    <h3 className="font-semibold">Visual Preview</h3>
-                    {wizardState.data.thumbnailUrl && (
+                {/* Scene Gallery */}
+                {wizardState.data.scenes && wizardState.data.scenes.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="font-semibold text-lg">Scene Gallery ({wizardState.data.scenes.length} scenes)</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {wizardState.data.scenes.map((scene: any) => (
+                        <div key={scene.sceneNumber} className="bg-muted/50 p-4 rounded-lg space-y-3">
+                          <div className="flex items-start justify-between">
+                            <div>
+                              <span className="text-xs font-medium text-primary">
+                                {scene.sceneNumber === 0 ? "Intro" : `Scene ${scene.sceneNumber}`}
+                              </span>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                {(scene.duration / 1000).toFixed(1)}s • {scene.visualType}
+                              </p>
+                            </div>
+                            {scene.imageUrl && (
+                              <Button 
+                                variant="ghost" 
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                onClick={() => {
+                                  const a = document.createElement("a");
+                                  a.href = scene.imageUrl;
+                                  a.download = `scene-${scene.sceneNumber}.png`;
+                                  a.click();
+                                  toast.success(`Scene ${scene.sceneNumber} download started`);
+                                }}
+                              >
+                                <Download className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                          {scene.imageUrl ? (
+                            <img
+                              src={scene.imageUrl}
+                              alt={`Scene ${scene.sceneNumber}`}
+                              className="w-full rounded-md aspect-video object-cover"
+                            />
+                          ) : (
+                            <div className="w-full aspect-video bg-muted rounded-md flex items-center justify-center">
+                              <p className="text-sm text-muted-foreground">No image</p>
+                            </div>
+                          )}
+                          <p className="text-xs text-muted-foreground line-clamp-2">
+                            {scene.scriptText}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                {/* Thumbnail Preview (fallback if no scenes) */}
+                {(!wizardState.data.scenes || wizardState.data.scenes.length === 0) && wizardState.data.thumbnailUrl && (
+                  <div className="bg-muted/50 p-6 rounded-lg space-y-4">
+                    <div className="flex items-start justify-between">
+                      <h3 className="font-semibold">Visual Preview</h3>
                       <Button 
                         variant="ghost" 
                         size="sm"
@@ -478,16 +532,15 @@ export default function VideoWizard() {
                         <Download className="h-4 w-4 mr-2" />
                         Download
                       </Button>
-                    )}
-                  </div>
-                  {wizardState.data.thumbnailUrl && (
+                    </div>
                     <img
                       src={wizardState.data.thumbnailUrl}
                       alt="Video thumbnail"
                       className="w-full rounded-lg"
                     />
-                  )}
-                </div>
+                  </div>
+                )}
+                
                 <Button onClick={handleRenderVideo} disabled={renderVideoMutation.isPending} className="w-full" size="lg">
                   {renderVideoMutation.isPending ? (
                     <>
