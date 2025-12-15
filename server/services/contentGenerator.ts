@@ -137,14 +137,23 @@ Keep descriptions simple and achievable with basic 2D graphics.`;
 
 ${scriptSections.map((s, i) => `Section ${i + 1} (${s.type}): ${s.text.substring(0, 200)}...`).join('\n\n')}
 
-Return JSON array with format:
-[
-  {
-    "sceneNumber": 1,
-    "description": "Simple visual description",
-    "visualType": "icon" | "text" | "illustration"
-  }
-]`;
+Return JSON object with this exact format:
+{
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "description": "Simple visual description",
+      "visualType": "icon"
+    },
+    {
+      "sceneNumber": 2,
+      "description": "Another visual description",
+      "visualType": "text"
+    }
+  ]
+}
+
+visualType must be one of: "icon", "text", or "illustration"`;
 
   try {
     const response = await invokeLLM({
@@ -167,13 +176,28 @@ Return JSON array with format:
 
     // Extract JSON from response
     let jsonContent = content.trim();
-    const jsonMatch = jsonContent.match(/\{[\s\S]*\}/);
+    
+    // Remove markdown code blocks if present
+    jsonContent = jsonContent.replace(/```json\s*/g, '').replace(/```\s*/g, '');
+    
+    // Try to find JSON object or array
+    const jsonMatch = jsonContent.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
     if (jsonMatch) {
       jsonContent = jsonMatch[0];
     }
+    
+    console.log("[ContentGenerator] Parsing JSON:", jsonContent.substring(0, 500));
 
-    const parsed = JSON.parse(jsonContent) as { scenes: Array<{ sceneNumber: number; description: string; visualType: string }> };
-    return parsed.scenes;
+    const parsed = JSON.parse(jsonContent);
+    
+    // Handle both formats: { scenes: [...] } or direct array [...]
+    if (Array.isArray(parsed)) {
+      return parsed as Array<{ sceneNumber: number; description: string; visualType: string }>;
+    } else if (parsed.scenes && Array.isArray(parsed.scenes)) {
+      return parsed.scenes as Array<{ sceneNumber: number; description: string; visualType: string }>;
+    } else {
+      throw new Error("Invalid JSON format: expected array or object with 'scenes' property");
+    }
     
   } catch (error) {
     console.error("[ContentGenerator] Error generating scene descriptions:", error);

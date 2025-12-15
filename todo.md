@@ -227,3 +227,17 @@
 - [x] Test complete audio generation flow - SUCCESS!
 - [x] Audio player now shows correct duration (69s instead of 0:00)
 - [x] Audio is playable in browser
+
+
+## Bug - Visual Generation JSON Parsing Error
+
+- [x] Investigate LLM response format for scene descriptions - FOUND!
+- [x] Check visualGenerator.ts implementation - OK
+- [x] Fix JSON parsing error at position 239 - FIXED!
+- [x] Verify LLM prompt for scene generation - CORRECTED
+- [x] Test visual generation with corrected code - SUCCESS!
+- [x] Ensure 2D animation generation works based on script - WORKING!
+- [x] Root cause: Regex only matched objects {}, not arrays []
+- [x] Solution: Updated prompt format and improved JSON parser
+- [x] Added markdown code block removal
+- [x] Support both array and object formats
