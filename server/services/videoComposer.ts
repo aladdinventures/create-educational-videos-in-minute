@@ -434,3 +434,146 @@ export async function composeSceneBasedVideo(
     throw new Error(`Failed to compose scene-based video: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }
+
+
+/**
+ * Compose video with Ken Burns effect (zoom + pan)
+ * More dynamic than simple slideshow
+ */
+export async function composeKenBurnsVideo(
+  audioUrl: string,
+  scenes: Array<{ scene: VideoScene; visual: VisualAsset }>,
+  projectId: number
+): Promise<VideoCompositionResult> {
+  const tempDir = `/tmp/video-kb-${projectId}-${nanoid()}`;
+  
+  try {
+    await mkdir(tempDir, { recursive: true });
+    
+    console.log(`[KenBurns] Creating Ken Burns video with ${scenes.length} scenes`);
+    
+    // Download audio
+    const audioPath = path.join(tempDir, "audio.mp3");
+    const audioResponse = await fetch(audioUrl);
+    if (!audioResponse.ok) {
+      throw new Error(`Failed to download audio: ${audioResponse.statusText}`);
+    }
+    await writeFile(audioPath, Buffer.from(await audioResponse.arrayBuffer()));
+    
+    const audioDuration = await getAudioDuration(audioPath);
+    
+    // Download/create images for each scene
+    const imagePaths: string[] = [];
+    for (let i = 0; i < scenes.length; i++) {
+      const scene = scenes[i]!;
+      const imagePath = path.join(tempDir, `scene-${i}.png`);
+      
+      if (scene.visual.type === "text") {
+        await createTextImage(
+          scene.visual.data.text || scene.scene.scriptText,
+          imagePath,
+          scene.visual.data.backgroundColor || "#FDB022",
+          scene.visual.data.color || "#FFFFFF"
+        );
+      } else if (scene.visual.url) {
+        const imageResponse = await fetch(scene.visual.url);
+        if (!imageResponse.ok) {
+          console.warn(`[KenBurns] Failed to download image for scene ${i}, creating text fallback`);
+          await createTextImage(scene.scene.scriptText, imagePath, "#FDB022", "#FFFFFF");
+        } else {
+          await writeFile(imagePath, Buffer.from(await imageResponse.arrayBuffer()));
+        }
+      } else {
+        await createTextImage(scene.scene.scriptText, imagePath, "#FDB022", "#FFFFFF");
+      }
+      
+      imagePaths.push(imagePath);
+    }
+    
+    // Process each scene with Ken Burns effect
+    const processedVideos: string[] = [];
+    
+    for (let i = 0; i < scenes.length; i++) {
+      const scene = scenes[i]!;
+      const duration = scene.scene.duration / 1000; // ms to seconds
+      const fps = 30;
+      const frames = Math.ceil(duration * fps);
+      
+      // Alternate zoom direction for variety
+      const zoomIn = i % 2 === 0;
+      const zoomStart = zoomIn ? 1.0 : 1.3;
+      const zoomEnd = zoomIn ? 1.3 : 1.0;
+      
+      // Alternate pan direction
+      const panRight = i % 2 === 0;
+      
+      const outputVideo = path.join(tempDir, `processed-${i}.mp4`);
+      
+      // Ken Burns filter: zoom + pan
+      const kbFilter = `scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,zoompan=z='min(zoom+0.001,${zoomEnd})':d=${frames}:x='if(gte(zoom,1.3),x,x+1)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=${fps}`;
+      
+      const ffmpegCmd = 
+        `ffmpeg -loop 1 -i "${imagePaths[i]}" ` +
+        `-vf "${kbFilter}" ` +
+        `-t ${duration} ` +
+        `-c:v libx264 -preset fast -crf 23 ` +
+        `-pix_fmt yuv420p ` +
+        `-an ` +
+        `-y "${outputVideo}"`;
+      
+      console.log(`[KenBurns] Processing scene ${i} with Ken Burns effect...`);
+      await execAsync(ffmpegCmd);
+      processedVideos.push(outputVideo);
+    }
+    
+    // Create concat file
+    const concatFile = path.join(tempDir, "concat.txt");
+    const concatContent = processedVideos.map(v => `file '${path.basename(v)}'`).join("\n");
+    await writeFile(concatFile, concatContent);
+    
+    // Concatenate all scenes
+    const videoNoAudio = path.join(tempDir, "video-no-audio.mp4");
+    await execAsync(
+      `ffmpeg -f concat -safe 0 -i "${concatFile}" ` +
+      `-c copy ` +
+      `-y "${videoNoAudio}"`
+    );
+    
+    // Add audio overlay
+    const outputPath = path.join(tempDir, "output.mp4");
+    await execAsync(
+      `ffmpeg -i "${videoNoAudio}" -i "${audioPath}" ` +
+      `-c:v copy -c:a aac -b:a 192k ` +
+      `-shortest ` +
+      `-y "${outputPath}"`
+    );
+    
+    console.log("[KenBurns] Ken Burns video created successfully");
+    
+    // Upload to S3
+    const videoBuffer = await import("fs/promises").then(fs => fs.readFile(outputPath));
+    const fileKey = `videos/kb-${projectId}-${nanoid()}.mp4`;
+    
+    const { url: videoUrl } = await storagePut(fileKey, videoBuffer, "video/mp4");
+    
+    console.log("[KenBurns] Video uploaded:", videoUrl);
+    
+    // Get file size
+    const stats = await import("fs/promises").then(fs => fs.stat(outputPath));
+    
+    // Cleanup
+    await cleanupTempDir(tempDir);
+    
+    return {
+      videoUrl,
+      videoFileKey: fileKey,
+      duration: Math.round(audioDuration),
+      fileSize: stats.size
+    };
+    
+  } catch (error) {
+    console.error("[KenBurns] Error composing Ken Burns video:", error);
+    await cleanupTempDir(tempDir).catch(() => {});
+    throw new Error(`Failed to compose Ken Burns video: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}

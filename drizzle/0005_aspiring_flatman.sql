@@ -1,0 +1,1 @@
+ALTER TABLE `video_projects` ADD `videoRenderMode` enum('slideshow','kenburns') DEFAULT 'slideshow' NOT NULL;

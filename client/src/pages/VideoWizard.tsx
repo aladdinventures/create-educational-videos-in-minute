@@ -43,6 +43,7 @@ export default function VideoWizard() {
   const [editedScript, setEditedScript] = useState("");
   const [editedTitle, setEditedTitle] = useState("");
   const [ttsProvider, setTtsProvider] = useState<"elevenlabs" | "llm">("llm");
+  const [videoRenderMode, setVideoRenderMode] = useState<"slideshow" | "kenburns">("slideshow");
 
   const { data: wizardState, isLoading, refetch } = trpc.wizard.getState.useQuery(
     { projectId },
@@ -163,7 +164,7 @@ export default function VideoWizard() {
   };
 
   const handleRenderVideo = () => {
-    renderVideoMutation.mutate({ projectId });
+    renderVideoMutation.mutate({ projectId, videoRenderMode });
   };
 
   return (
@@ -572,6 +573,61 @@ export default function VideoWizard() {
                   </div>
                 )}
                 
+                {/* Render Mode Selector */}
+                <div className="bg-muted/30 p-4 rounded-lg space-y-3">
+                  <Label className="text-sm font-medium">Video Rendering Mode</Label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div 
+                      className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                        videoRenderMode === "slideshow" 
+                          ? "border-primary bg-primary/5" 
+                          : "border-border hover:border-primary/50"
+                      }`}
+                      onClick={() => setVideoRenderMode("slideshow")}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="mt-1">
+                          <div className={`w-4 h-4 rounded-full border-2 ${
+                            videoRenderMode === "slideshow" 
+                              ? "border-primary bg-primary" 
+                              : "border-border"
+                          }`} />
+                        </div>
+                        <div className="flex-1">
+                          <h4 className="font-semibold text-sm">Simple Slideshow</h4>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Static scenes with fade transitions. Fast rendering (~30s).
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    <div 
+                      className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                        videoRenderMode === "kenburns" 
+                          ? "border-primary bg-primary/5" 
+                          : "border-border hover:border-primary/50"
+                      }`}
+                      onClick={() => setVideoRenderMode("kenburns")}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="mt-1">
+                          <div className={`w-4 h-4 rounded-full border-2 ${
+                            videoRenderMode === "kenburns" 
+                              ? "border-primary bg-primary" 
+                              : "border-border"
+                          }`} />
+                        </div>
+                        <div className="flex-1">
+                          <h4 className="font-semibold text-sm">Ken Burns Effect</h4>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Dynamic zoom & pan animations. Slower rendering (~2-3min).
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <Button onClick={handleRenderVideo} disabled={renderVideoMutation.isPending} className="w-full" size="lg">
                   {renderVideoMutation.isPending ? (
                     <>
@@ -581,7 +637,7 @@ export default function VideoWizard() {
                   ) : (
                     <>
                       <Video className="mr-2 h-4 w-4" />
-                      Render Final Video
+                      Render Final Video ({videoRenderMode === "kenburns" ? "Ken Burns" : "Slideshow"})
                     </>
                   )}
                 </Button>

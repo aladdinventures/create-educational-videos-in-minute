@@ -32,6 +32,7 @@ export const videoProjects = mysqlTable("video_projects", {
   duration: int("duration").notNull(), // in seconds (60-1800)
   contentStyle: varchar("contentStyle", { length: 100 }).default("educational").notNull(),
   introDuration: int("introDuration").default(3).notNull(), // intro duration in seconds (1-5)
+  videoRenderMode: mysqlEnum("videoRenderMode", ["slideshow", "kenburns"]).default("slideshow").notNull(), // video rendering mode
   
   // Wizard mode: manual (step-by-step) or auto (fully automated)
   mode: mysqlEnum("mode", ["manual", "auto"]).default("manual").notNull(),

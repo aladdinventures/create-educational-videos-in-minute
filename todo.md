@@ -305,3 +305,20 @@
 - [ ] Test intro duration customization - pending slider
 - [ ] Test single scene regeneration
 - [ ] Create checkpoint after implementation
+
+
+## Feature - Phase 2: Ken Burns Effect & Render Mode Selection
+
+- [x] Add videoRenderMode field to schema (enum: slideshow, kenburns)
+- [x] Run database migration (pnpm db:push)
+- [x] Implement composeKenBurnsVideo in videoComposer
+- [x] Add zoom and pan effects with FFmpeg zoompan filter
+- [x] Add render mode selector to Visual Review stage
+- [x] Add videoRenderMode state to VideoWizard
+- [x] Update renderVideo mutation to accept videoRenderMode
+- [x] Update renderFinalVideoStep to check videoRenderMode
+- [x] Import composeKenBurnsVideo in wizardSteps
+- [ ] Test slideshow mode (existing)
+- [ ] Test Ken Burns mode (new)
+- [ ] Compare quality and performance
+- [ ] Create checkpoint after implementation

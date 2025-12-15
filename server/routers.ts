@@ -280,7 +280,8 @@ export const appRouter = router({
     // Step 5: Render final video
     renderVideo: protectedProcedure
       .input(z.object({
-        projectId: z.number()
+        projectId: z.number(),
+        videoRenderMode: z.enum(["slideshow", "kenburns"]).optional()
       }))
       .mutation(async ({ ctx, input }) => {
         const project = await getVideoProjectById(input.projectId);
@@ -293,7 +294,7 @@ export const appRouter = router({
           throw new Error("Unauthorized");
         }
         
-        return renderFinalVideoStep(input.projectId);
+        return renderFinalVideoStep(input.projectId, input.videoRenderMode);
       }),
 
     // Regenerate a specific scene
