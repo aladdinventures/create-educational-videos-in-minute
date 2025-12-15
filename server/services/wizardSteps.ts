@@ -4,7 +4,7 @@ import { videoScenes } from "../../drizzle/schema";
 import { generateVideoScript, generateSceneDescriptions, generateSceneDescriptionsWithTiming } from "./contentGenerator";
 import { generateVideoThumbnail, generateSceneImages, generateSceneVisual } from "./visualGenerator";
 import { generateAudioFromText } from "./audioGenerator";
-import { composeSimpleVideo, composeSceneBasedVideo, composeKenBurnsVideo } from "./videoComposer";
+import { composeSimpleVideo, composeSceneBasedVideo, composeKenBurnsVideo, composeRemotionVideo } from "./videoComposer";
 import type { VisualAsset } from "./visualGenerator";
 import { notifyOwner } from "../_core/notification";
 
@@ -232,7 +232,7 @@ export async function generateVisualsStep(projectId: number): Promise<{
  */
 export async function renderFinalVideoStep(
   projectId: number,
-  videoRenderMode?: "slideshow" | "kenburns"
+  videoRenderMode?: "slideshow" | "kenburns" | "remotion"
 ): Promise<{
   videoUrl: string;
   thumbnailUrl: string;
@@ -315,9 +315,14 @@ export async function renderFinalVideoStep(
     console.log(`[RenderVideo] Using render mode: ${renderMode}`);
     
     // Compose video based on selected mode
-    const videoResult = renderMode === "kenburns"
-      ? await composeKenBurnsVideo(project.audioUrl, scenesWithVisuals, projectId)
-      : await composeSceneBasedVideo(project.audioUrl, scenesWithVisuals, projectId);
+    let videoResult;
+    if (renderMode === "remotion") {
+      videoResult = await composeRemotionVideo(project.audioUrl, scenesWithVisuals, projectId);
+    } else if (renderMode === "kenburns") {
+      videoResult = await composeKenBurnsVideo(project.audioUrl, scenesWithVisuals, projectId);
+    } else {
+      videoResult = await composeSceneBasedVideo(project.audioUrl, scenesWithVisuals, projectId);
+    }
 
     console.log("[RenderVideo] Video composed successfully:", videoResult.videoUrl);
 

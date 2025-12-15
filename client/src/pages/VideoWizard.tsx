@@ -43,7 +43,7 @@ export default function VideoWizard() {
   const [editedScript, setEditedScript] = useState("");
   const [editedTitle, setEditedTitle] = useState("");
   const [ttsProvider, setTtsProvider] = useState<"elevenlabs" | "llm">("llm");
-  const [videoRenderMode, setVideoRenderMode] = useState<"slideshow" | "kenburns">("slideshow");
+  const [videoRenderMode, setVideoRenderMode] = useState<"slideshow" | "kenburns" | "remotion">("slideshow");
 
   const { data: wizardState, isLoading, refetch } = trpc.wizard.getState.useQuery(
     { projectId },
@@ -625,6 +625,30 @@ export default function VideoWizard() {
                         </div>
                       </div>
                     </div>
+                    <div 
+                      className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                        videoRenderMode === "remotion" 
+                          ? "border-primary bg-primary/5" 
+                          : "border-border hover:border-primary/50"
+                      }`}
+                      onClick={() => setVideoRenderMode("remotion")}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="mt-1">
+                          <div className={`w-4 h-4 rounded-full border-2 ${
+                            videoRenderMode === "remotion" 
+                              ? "border-primary bg-primary" 
+                              : "border-border"
+                          }`} />
+                        </div>
+                        <div className="flex-1">
+                          <h4 className="font-semibold text-sm">🎨 Remotion Motion Graphics</h4>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            React-based animations with highest quality. Slowest rendering (~5-10min).
+                          </p>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -637,7 +661,7 @@ export default function VideoWizard() {
                   ) : (
                     <>
                       <Video className="mr-2 h-4 w-4" />
-                      Render Final Video ({videoRenderMode === "kenburns" ? "Ken Burns" : "Slideshow"})
+                      Render Final Video ({videoRenderMode === "remotion" ? "Remotion" : videoRenderMode === "kenburns" ? "Ken Burns" : "Slideshow"})
                     </>
                   )}
                 </Button>

@@ -281,7 +281,7 @@ export const appRouter = router({
     renderVideo: protectedProcedure
       .input(z.object({
         projectId: z.number(),
-        videoRenderMode: z.enum(["slideshow", "kenburns"]).optional()
+        videoRenderMode: z.enum(["slideshow", "kenburns", "remotion"]).optional()
       }))
       .mutation(async ({ ctx, input }) => {
         const project = await getVideoProjectById(input.projectId);

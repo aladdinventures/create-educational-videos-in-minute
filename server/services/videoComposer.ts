@@ -577,3 +577,130 @@ export async function composeKenBurnsVideo(
     throw new Error(`Failed to compose Ken Burns video: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }
+
+
+/**
+ * Compose video using Remotion (React-based motion graphics)
+ * Provides highest quality with complex animations
+ */
+export async function composeRemotionVideo(
+  audioUrl: string,
+  scenesWithVisuals: Array<{ scene: VideoScene; visual: VisualAsset }>,
+  projectId: number
+): Promise<VideoCompositionResult> {
+  const { bundle } = await import("@remotion/bundler");
+  const { renderMedia, selectComposition } = await import("@remotion/renderer");
+  const fs = await import("fs/promises");
+  const os = await import("os");
+
+  try {
+    console.log(`[RemotionComposer] Starting Remotion video composition for project ${projectId}`);
+
+    // Create temporary directory
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), `remotion-${projectId}-`));
+    console.log(`[RemotionComposer] Temp directory: ${tempDir}`);
+
+    // Download audio to get duration
+    const audioPath = path.join(tempDir, "audio.mp3");
+    const audioResponse = await fetch(audioUrl);
+    if (!audioResponse.ok) {
+      throw new Error(`Failed to download audio: ${audioResponse.statusText}`);
+    }
+    await writeFile(audioPath, Buffer.from(await audioResponse.arrayBuffer()));
+    
+    const audioDuration = await getAudioDuration(audioPath);
+    console.log(`[RemotionComposer] Audio duration: ${audioDuration}s`);
+
+    // Prepare scenes data for Remotion
+    const scenes = scenesWithVisuals.map((item) => ({
+      sceneNumber: item.scene.sceneNumber,
+      scriptText: item.scene.scriptText || "",
+      duration: item.scene.duration || 5000,
+      startTime: item.scene.audioStartTime || 0,
+      imageUrl: item.visual.url || "",
+      visualType: item.visual.type,
+    }));
+
+    // Calculate total duration in frames (30fps)
+    const fps = 30;
+    const durationInFrames = Math.ceil(audioDuration * fps);
+
+    // Bundle Remotion project
+    console.log("[RemotionComposer] Bundling Remotion project...");
+    const bundleLocation = await bundle({
+      entryPoint: path.join(__dirname, "../remotion/Root.tsx"),
+      webpackOverride: (config: any) => config,
+    });
+
+    console.log(`[RemotionComposer] Bundle created at: ${bundleLocation}`);
+
+    // Select composition
+    const composition = await selectComposition({
+      serveUrl: bundleLocation,
+      id: "VideoComposition",
+      inputProps: {
+        scenes,
+        audioUrl,
+      },
+    });
+
+    // Override composition duration
+    const finalComposition = {
+      ...composition,
+      durationInFrames,
+      fps,
+    };
+
+    // Output path
+    const outputPath = path.join(tempDir, `remotion-video-${projectId}.mp4`);
+
+    // Render video
+    console.log("[RemotionComposer] Rendering video with Remotion...");
+    await renderMedia({
+      composition: finalComposition,
+      serveUrl: bundleLocation,
+      codec: "h264",
+      outputLocation: outputPath,
+      inputProps: {
+        scenes,
+        audioUrl,
+      },
+      chromiumOptions: {
+        headless: true,
+      },
+      onProgress: ({ progress }) => {
+        if (Math.round(progress * 100) % 10 === 0) {
+          console.log(`[RemotionComposer] Rendering progress: ${Math.round(progress * 100)}%`);
+        }
+      },
+    });
+
+    console.log(`[RemotionComposer] Video rendered successfully: ${outputPath}`);
+
+    // Get file size
+    const stats = await fs.stat(outputPath);
+    const fileSize = stats.size;
+
+    // Upload to S3
+    console.log("[RemotionComposer] Uploading to S3...");
+    const videoBuffer = await fs.readFile(outputPath);
+    const fileKey = `videos/remotion-${projectId}-${nanoid()}.mp4`;
+    const { url: videoUrl } = await storagePut(fileKey, videoBuffer, "video/mp4");
+
+    console.log(`[RemotionComposer] Video uploaded: ${videoUrl}`);
+
+    // Cleanup
+    await cleanupTempDir(tempDir);
+    console.log("[RemotionComposer] Cleanup completed");
+
+    return {
+      videoUrl,
+      videoFileKey: fileKey,
+      duration: Math.round(audioDuration),
+      fileSize,
+    };
+  } catch (error) {
+    console.error("[RemotionComposer] Error:", error);
+    throw new Error(`Remotion composition failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+  }
+}
