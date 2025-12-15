@@ -24,6 +24,7 @@ import {
   Download,
   Edit2
 } from "lucide-react";
+import { VoiceSelector } from "@/components/VoiceSelector";
 
 const STEPS = [
   { id: "init", label: "Start", icon: Sparkles },
@@ -43,6 +44,7 @@ export default function VideoWizard() {
   const [editedScript, setEditedScript] = useState("");
   const [editedTitle, setEditedTitle] = useState("");
   const [ttsProvider, setTtsProvider] = useState<"elevenlabs" | "llm">("llm");
+  const [selectedVoiceId, setSelectedVoiceId] = useState<string>("21m00Tcm4TlvDq8ikWAM"); // Default: Rachel
   const [videoRenderMode, setVideoRenderMode] = useState<"slideshow" | "kenburns" | "remotion">("slideshow");
 
   const { data: wizardState, isLoading, refetch } = trpc.wizard.getState.useQuery(
@@ -156,7 +158,11 @@ export default function VideoWizard() {
   };
 
   const handleGenerateAudio = () => {
-    generateAudioMutation.mutate({ projectId, provider: ttsProvider });
+    generateAudioMutation.mutate({ 
+      projectId, 
+      provider: ttsProvider,
+      voiceId: ttsProvider === "elevenlabs" ? selectedVoiceId : undefined
+    });
   };
 
   const handleGenerateVisuals = () => {
@@ -339,7 +345,7 @@ export default function VideoWizard() {
                     </div>
                     
                     {/* TTS Provider Selection */}
-                    <div className="bg-muted/30 p-4 rounded-lg space-y-3">
+                                     <div className="space-y-2">
                       <Label className="text-sm font-semibold">Choose Text-to-Speech Provider:</Label>
                       <div className="flex gap-4">
                         <label className="flex items-center gap-2 cursor-pointer">
@@ -371,6 +377,8 @@ export default function VideoWizard() {
                           : "Uses ElevenLabs API - requires valid API key for professional quality voices"}
                       </p>
                     </div>
+                    
+                    {ttsProvider === "elevenlabs" && <VoiceSelector selectedVoiceId={selectedVoiceId} onVoiceChange={setSelectedVoiceId} />}
                     
                     <div className="flex gap-2">
                       <Button onClick={handleGenerateAudio} disabled={generateAudioMutation.isPending} className="flex-1">

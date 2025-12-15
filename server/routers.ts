@@ -238,11 +238,39 @@ export const appRouter = router({
         return { success: true };
       }),
 
+    // Get available ElevenLabs voices
+    getElevenLabsVoices: protectedProcedure
+      .query(async () => {
+        const apiKey = process.env.ELEVENLABS_API_KEY;
+        
+        if (!apiKey) {
+          return { voices: [] };
+        }
+        
+        try {
+          const axios = (await import("axios")).default;
+          const response = await axios.get(
+            "https://api.elevenlabs.io/v1/voices",
+            {
+              headers: {
+                "xi-api-key": apiKey
+              }
+            }
+          );
+          
+          return { voices: response.data.voices };
+        } catch (error) {
+          console.error("[ElevenLabs] Failed to fetch voices:", error);
+          return { voices: [] };
+        }
+      }),
+
     // Step 3: Generate audio
     generateAudio: protectedProcedure
       .input(z.object({
         projectId: z.number(),
-        provider: z.enum(["elevenlabs", "llm"]).default("elevenlabs")
+        provider: z.enum(["elevenlabs", "llm"]).default("elevenlabs"),
+        voiceId: z.string().optional()
       }))
       .mutation(async ({ ctx, input }) => {
         const project = await getVideoProjectById(input.projectId);
@@ -255,7 +283,7 @@ export const appRouter = router({
           throw new Error("Unauthorized");
         }
         
-        return generateAudioStep(input.projectId, input.provider);
+        return generateAudioStep(input.projectId, input.provider, input.voiceId);
       }),
 
     // Step 4: Generate visuals

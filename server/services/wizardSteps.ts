@@ -82,7 +82,8 @@ export async function updateScriptStep(
  */
 export async function generateAudioStep(
   projectId: number,
-  provider: "elevenlabs" | "llm" = "elevenlabs"
+  provider: "elevenlabs" | "llm" = "elevenlabs",
+  voiceId?: string
 ): Promise<{
   audioUrl: string;
   duration: number;
@@ -99,10 +100,15 @@ export async function generateAudioStep(
   try {
     await updateVideoProject(projectId, {
       currentStep: "audio_generating",
-      progress: 30
+      progress: 30,
+      voiceId: voiceId || project.voiceId || "21m00Tcm4TlvDq8ikWAM" // Save selected voice
     });
 
-    const audioResult = await generateAudioFromText(project.scriptContent, provider);
+    const audioResult = await generateAudioFromText(
+      project.scriptContent,
+      provider,
+      voiceId || project.voiceId || "21m00Tcm4TlvDq8ikWAM"
+    );
 
     await updateVideoProject(projectId, {
       audioFileKey: audioResult.audioFileKey,

@@ -1,0 +1,1 @@
+ALTER TABLE `video_projects` ADD `voiceId` varchar(100) DEFAULT '21m00Tcm4TlvDq8ikWAM';
