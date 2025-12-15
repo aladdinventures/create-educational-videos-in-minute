@@ -4,6 +4,7 @@ import { promisify } from "util";
 import { writeFile, unlink, mkdir } from "fs/promises";
 import { existsSync } from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 import { storagePut } from "../storage";
 import { nanoid } from "nanoid";
 import type { VideoScene } from "../../drizzle/schema";
@@ -585,11 +586,17 @@ export async function composeKenBurnsVideo(
  */
 export async function composeRemotionVideo(
   audioUrl: string,
-  scenesWithVisuals: Array<{ scene: VideoScene; visual: VisualAsset }>,
+  scenesWithVisuals: Array<{ scene: any; visual: VisualAsset }>,
   projectId: number
 ): Promise<VideoCompositionResult> {
-  const { bundle } = await import("@remotion/bundler");
+  console.log("[RemotionComposer] Starting Remotion video composition...");
+  
+  // Get __dirname equivalent in ES modules
+  const __filename = fileURLToPath(import.meta.url);
+  const __dirname = path.dirname(__filename);
+  
   const { renderMedia, selectComposition } = await import("@remotion/renderer");
+  const { bundle } = await import("@remotion/bundler");
   const fs = await import("fs/promises");
   const os = await import("os");
 
