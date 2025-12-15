@@ -390,5 +390,5 @@
 - [x] Create voice selection dropdown in Audio Generation step
 - [x] Fetch available voices from ElevenLabs API
 - [x] Update backend to use selected voice
-- [ ] Test voice selection with different voices
-- [ ] Create checkpoint after implementation
+- [ ] Test voice selection with different voices (pending user test)
+- [x] Create checkpoint after implementation
