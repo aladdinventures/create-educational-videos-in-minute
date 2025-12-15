@@ -188,6 +188,99 @@ async function createVideoFromImages(
 }
 
 /**
+ * Compose simple video from audio and single thumbnail (MVP version)
+ * Creates a video with static thumbnail image and audio overlay
+ */
+export async function composeSimpleVideo(
+  audioUrl: string,
+  thumbnailUrl: string,
+  projectId: number
+): Promise<VideoCompositionResult> {
+  
+  const tempDir = `/tmp/video-simple-${projectId}-${nanoid()}`;
+  
+  try {
+    // Create temp directory
+    if (!existsSync(tempDir)) {
+      await mkdir(tempDir, { recursive: true });
+    }
+    
+    console.log("[VideoComposer] Downloading audio from:", audioUrl);
+    
+    // Download audio file
+    const audioPath = path.join(tempDir, "audio.mp3");
+    const audioResponse = await fetch(audioUrl);
+    if (!audioResponse.ok) {
+      throw new Error(`Failed to download audio: ${audioResponse.statusText}`);
+    }
+    const audioBuffer = Buffer.from(await audioResponse.arrayBuffer());
+    await writeFile(audioPath, audioBuffer);
+    
+    console.log("[VideoComposer] Downloading thumbnail from:", thumbnailUrl);
+    
+    // Download thumbnail image
+    const imagePath = path.join(tempDir, "thumbnail.png");
+    const imageResponse = await fetch(thumbnailUrl);
+    if (!imageResponse.ok) {
+      throw new Error(`Failed to download thumbnail: ${imageResponse.statusText}`);
+    }
+    const imageBuffer = Buffer.from(await imageResponse.arrayBuffer());
+    await writeFile(imagePath, imageBuffer);
+    
+    // Get audio duration
+    const audioDuration = await getAudioDuration(audioPath);
+    console.log("[VideoComposer] Audio duration:", audioDuration, "seconds");
+    
+    // Create video using FFmpeg: static image + audio
+    const outputPath = path.join(tempDir, "output.mp4");
+    
+    console.log("[VideoComposer] Creating video with FFmpeg...");
+    
+    const ffmpegCommand = 
+      `ffmpeg -loop 1 -i "${imagePath}" ` +
+      `-i "${audioPath}" ` +
+      `-c:v libx264 -tune stillimage -pix_fmt yuv420p ` +
+      `-c:a aac -b:a 128k ` +
+      `-shortest -preset fast ` +
+      `-y "${outputPath}"`;
+    
+    await execAsync(ffmpegCommand);
+    
+    console.log("[VideoComposer] Video created successfully");
+    
+    // Upload to S3
+    const videoBuffer = await import("fs/promises").then(fs => fs.readFile(outputPath));
+    const fileKey = `videos/${projectId}-${nanoid()}.mp4`;
+    
+    console.log("[VideoComposer] Uploading to S3...");
+    
+    const { url: videoUrl } = await storagePut(fileKey, videoBuffer, "video/mp4");
+    
+    console.log("[VideoComposer] Video uploaded:", videoUrl);
+    
+    // Get file size
+    const stats = await import("fs/promises").then(fs => fs.stat(outputPath));
+    const fileSize = stats.size;
+    
+    // Cleanup temp files
+    await cleanupTempDir(tempDir);
+    
+    return {
+      videoUrl,
+      videoFileKey: fileKey,
+      duration: Math.round(audioDuration),
+      fileSize
+    };
+    
+  } catch (error) {
+    console.error("[VideoComposer] Error composing simple video:", error);
+    // Cleanup on error
+    await cleanupTempDir(tempDir).catch(() => {});
+    throw new Error(`Failed to compose video: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}
+
+/**
  * Cleanup temporary directory
  */
 async function cleanupTempDir(dirPath: string): Promise<void> {

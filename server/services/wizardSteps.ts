@@ -199,27 +199,44 @@ export async function renderFinalVideoStep(projectId: number): Promise<{
       progress: 80
     });
 
-    // In a real implementation, this would call the video composer
-    // For now, we'll simulate it
-    // const videoResult = await composeVideo(project.audioUrl, scenes, projectId);
+    // For MVP: Create simple video with thumbnail + audio
+    // This creates a video with static thumbnail image and audio overlay
+    console.log("[RenderVideo] Starting video composition...");
+    
+    if (!project.thumbnailUrl) {
+      throw new Error("No thumbnail available for video rendering");
+    }
 
-    // Simulate rendering
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    // Import video composer
+    const { composeSimpleVideo } = await import("./videoComposer");
+    
+    // Compose video with audio and thumbnail
+    const videoResult = await composeSimpleVideo(
+      project.audioUrl,
+      project.thumbnailUrl,
+      projectId
+    );
 
+    console.log("[RenderVideo] Video composed successfully:", videoResult.videoUrl);
+
+    // Update project with video URL
     await updateVideoProject(projectId, {
       currentStep: "completed",
       progress: 100,
+      videoUrl: videoResult.videoUrl,
+      videoFileKey: videoResult.videoFileKey,
+      videoDurationActual: videoResult.duration,
       completedAt: new Date()
     });
 
     // Notify owner
     await notifyOwner({
       title: "Video Generated Successfully",
-      content: `Video "${project.title}" has been generated successfully.`
+      content: `Video "${project.title}" has been generated successfully. Duration: ${Math.floor(videoResult.duration / 60)}m ${videoResult.duration % 60}s`
     });
 
     return {
-      videoUrl: project.videoUrl || "",
+      videoUrl: videoResult.videoUrl,
       thumbnailUrl: project.thumbnailUrl || ""
     };
   } catch (error) {
